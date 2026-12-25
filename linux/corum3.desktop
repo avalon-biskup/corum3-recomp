@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Corum III
+Exec=corum3
+Icon=corum3
+Categories=Game;RolePlaying;
+Terminal=false
+StartupWMClass=corum3

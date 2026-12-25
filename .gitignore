@@ -1,0 +1,11 @@
+# derived from the game's code; recreate with `make translate`
+/generated/
+/build/
+/local.mk
+__pycache__/
+.DS_Store
+# game files and saves never belong here
+CORUM3/
+userdata/
+*.sav
+*.log

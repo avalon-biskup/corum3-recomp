@@ -1,0 +1,13 @@
+CORUM III - version Linux (Ubuntu 26.04, 64 bits Intel/AMD)
+
+1. Copiez le dossier CORUM3 (le jeu) a cote de "Corum_III-x86_64.AppImage".
+2. Pour reprendre vos sauvegardes, copiez aussi le dossier userdata ici.
+3. Rendez le fichier executable : clic droit > Proprietes > "Executable comme un programme".
+4. Double-cliquez dessus.
+
+Touches : fleches = se deplacer, X = attaquer, Echap = menu, Entree = valider.
+Alt+Entree : plein ecran.
+En cas de probleme, envoyez le fichier corum3.log cree ici.
+Si rien ne s'ouvre, dans un terminal : ./Corum_III-x86_64.AppImage --appimage-extract-and-run
+
+FFmpeg (licence LGPL) : ffmpeg.org - SDL2 : libsdl.org

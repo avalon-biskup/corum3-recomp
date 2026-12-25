@@ -1,0 +1,39 @@
+# Widescreen changes applied while translating.  rc_w = view width, rc_pad = (rc_w-640)/2, rc_ui = current interface shift.
+# imm ADDR OLD EXPR   : replace the constant OLD in that instruction
+# after ADDR CODE     : C code to run after that instruction
+# wrap ADDR           : the translated function becomes f_ADDR_orig; runtime/wide.c supplies f_ADDR
+imm 417f92 0x280 rc_w                     # pick the wide 8-bit display mode
+imm 45337c 0x27f (rc_w-1)                 # overlay map objects: right edge
+imm 4534fc 0x280 rc_w
+imm 453608 0x280 rc_w
+imm 477bb0 0x28f (rc_w+15)                # sprite clip, right edge
+imm 477e7f 0x10 (0x10u+(c->ebp?0u:rc_ui)) # interface sprites (world sprites have ebp set)
+imm 478111 0x10 (0x10u+(L32(m,c->esp+0x24)?0u:rc_ui))
+imm 4786cf 0x10 (0x10u+(c->ebp?0u:rc_ui))
+after 47f213 c->ebx+=rc_ui;               # interface text
+after 47f238 c->ebx+=rc_ui;
+imm 4556c6 0x154 (0x154u+rc_pad)          # camera dead zone
+imm 4556d3 0x12c (0x12cu+rc_pad)
+imm 4184f5 0x280 rc_w                     # initial screen size
+imm 418509 0x2a0 (rc_w+32)
+imm 42ea88 0x23 (0x23u+rc_ui)             # HUD bar
+imm 42eace 0x23 (0x23u+rc_ui)
+wrap 455890                               # map layers
+wrap 4190f0                               # world drawn, interface next
+wrap 455820                               # camera: jump to a point
+wrap 42aea0                               # camera: scripted pan or follow
+wrap 455f90                               # camera: follow
+wrap 42ebf0                               # HUD stays in the corner
+imm 48175f 0x280 rc_w                     # weather and effects
+imm 481930 0x280 rc_w
+imm 482006 0x280 rc_w
+imm 48221c 0x280 rc_w
+imm 4823fc 0x280 rc_w
+imm 4825c7 0x280 rc_w
+imm 4832e6 0x280 rc_w
+imm 468da2 0x280 rc_w                     # enemies and shots that use the screen edges
+imm 469dd3 0x280 rc_w
+imm 46a7a2 0x280 rc_w
+imm 43b82c 0x140 (rc_w/2)
+imm 43b849 0x140 (rc_w/2)
+imm 43b870 0x280 rc_w
