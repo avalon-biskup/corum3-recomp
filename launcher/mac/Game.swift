@@ -7,6 +7,8 @@ final class Game: ObservableObject {
     @Published private(set) var importing = false
     @Published private(set) var running = false
     @Published var error: String?
+    @Published private(set) var controllers: [Controller] = []
+    private var watch: ControllerWatch?
     @Published var settings: Settings { didSet { if settings != oldValue { saveSettings() } } }
 
     // CORUM_DATA is for tests; RecompLauncher keeps everything the game writes in RECOMPLAUNCHER_DATA.
@@ -16,11 +18,14 @@ final class Game: ObservableObject {
     static let saves = dataFolder.appendingPathComponent("userdata")
     static let log = dataFolder.appendingPathComponent("corum3.log")
     static let appFolder = Bundle.main.bundleURL.deletingLastPathComponent()
+    static let program = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("corum3")
 
     init() {
         settings = Settings(folder: Self.saves)
         refresh()
+        watchControllers()
     }
+    private func watchControllers() { watch = ControllerWatch(program: Self.program) { [weak self] in self?.controllers = $0 } }
     private func refresh() {
         files = Importer.check(Self.imported)
         music = Importer.hasMusic(Self.imported)
@@ -64,7 +69,7 @@ final class Game: ObservableObject {
         error = nil
         saveSettings()
         let process = Process()
-        process.executableURL = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("corum3")
+        process.executableURL = Self.program
         process.arguments = [Self.imported.path]
         process.environment = ProcessInfo.processInfo.environment.merging(["CORUM_USER": Self.saves.path]) { $1 }
         FileManager.default.createFile(atPath: Self.log.path, contents: nil)
@@ -73,6 +78,8 @@ final class Game: ObservableObject {
             let crashed = finished.terminationReason == .uncaughtSignal || finished.terminationStatus != 0
             DispatchQueue.main.async { self.gameEnded(crashed: crashed) }
         }
+        watch?.stop()       // the controller is the game's now
+        watch = nil
         do {
             try process.run()
             running = true
@@ -81,6 +88,7 @@ final class Game: ObservableObject {
             NSApp.setActivationPolicy(.accessory)
         } catch {
             self.error = "Couldn’t start the game: \(error.localizedDescription)"
+            watchControllers()
         }
     }
 
@@ -98,7 +106,7 @@ final class Game: ObservableObject {
         case .ready: break
         }
         setenv("CORUM_USER", saves.path, 1)
-        let program = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("corum3").path
+        let program = Self.program.path
         var words = [strdup(program), strdup(game.path), nil]
         execv(program, &words)
         stop(1, "Couldn’t start the game: \(String(cString: strerror(errno)))")
@@ -107,6 +115,7 @@ final class Game: ObservableObject {
     private func gameEnded(crashed: Bool) {
         running = false
         guard crashed else { NSApp.terminate(nil); return }
+        watchControllers()
         error = "The game stopped unexpectedly. corum3.log, in the game data folder, says why."
         NSApp.setActivationPolicy(.regular)
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)

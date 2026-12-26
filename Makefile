@@ -9,7 +9,7 @@ SDLC   := -Imac/include/SDL2 -Imac/include -D_THREAD_SAFE
 SDLL   := -Lmac/lib -lSDL2-2.0.0 -lavformat.63 -lavcodec.63 -lswscale.10 -lswresample.7 -lavutil.61 -framework Cocoa \
           -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path/../mac/lib
 GENSRC  = $(wildcard generated/*.c)
-OBJ     = $(GENSRC:generated/%.c=build/gen_%.o) build/main.o build/win32.o build/ddraw.o build/user.o build/movie.o build/sound.o build/wide.o
+OBJ     = $(GENSRC:generated/%.c=build/gen_%.o) build/main.o build/win32.o build/ddraw.o build/user.o build/movie.o build/sound.o build/wide.o build/pad.o
 all: build/corum3
 translate:
 	python3 tools/recomp.py $(EXE) generated --extra extra.txt --patches patches.txt
@@ -51,10 +51,10 @@ run: build/corum3
 	-@./build/corum3 ../CORUM3   # the game always exits with code 1
 test:
 	python3 tests/difftest.py $(EXE)
-launcher-test: | build
-	rm -rf build/ltest; mkdir -p build/ltest/work build/ltest/src; cp tests/launcher_test.swift build/ltest/src/main.swift; cp assets/header.jpg build/ltest/
+launcher-test: build/corum3 | build
+	rm -rf build/ltest; mkdir -p build/ltest/work build/ltest/src; cp tests/launcher_test.swift build/ltest/src/main.swift; cp assets/header.jpg build/ltest/; ln -s ../corum3 build/ltest/corum3
 	swiftc -swift-version 5 -target arm64-apple-macos11.0 -o build/ltest/test build/ltest/src/main.swift $(filter-out launcher/mac/main.swift,$(wildcard launcher/mac/*.swift))
-	CORUM_DATA="$(CURDIR)/build/ltest/work/data" build/ltest/test "$(abspath $(dir $(EXE)))" "$(CURDIR)/build/ltest/work"
+	RC_PAD="Test Pad,8bad,1" CORUM_DATA="$(CURDIR)/build/ltest/work/data" build/ltest/test "$(abspath $(dir $(EXE)))" "$(CURDIR)/build/ltest/work"
 clean:
 	rm -rf build
 .PHONY: all windows translate run app test launcher-test clean
@@ -63,7 +63,7 @@ clean:
 WCC     = x86_64-w64-mingw32-gcc
 WDIR    = build/win/Corum III for Windows
 WZIP   ?= $(GAMES)/RECOMP_WINDOWS/Corum III for Windows.zip
-WOBJ    = $(GENSRC:generated/%.c=build/win/gen_%.o) $(addprefix build/win/,main.o win32.o ddraw.o user.o movie.o sound.o wide.o start_win.o app.o)
+WOBJ    = $(GENSRC:generated/%.c=build/win/gen_%.o) $(addprefix build/win/,main.o win32.o ddraw.o user.o movie.o sound.o wide.o pad.o start_win.o app.o)
 WFLAGS  = $(COMMON) -std=gnu17 -Iwin/sdl2/include/SDL2 -Iwin/ffmpeg/include -DSDL_MAIN_HANDLED
 WLIBS   = -Lwin/sdl2/lib -Lwin/ffmpeg/lib -lSDL2 -lavformat -lavcodec -lswscale -lswresample -lavutil -lgdi32 -lm
 WDLL    = win/sdl2/bin/SDL2.dll $(foreach d,avcodec avformat avutil swscale swresample,$(wildcard win/ffmpeg/bin/$(d)-*.dll))
@@ -93,7 +93,7 @@ windows: build/win/corum3w.exe build/win/launcher.exe
 # Linux version: one self-contained AppImage, built in a Docker container (linux/Dockerfile; run `make linux-image` once).
 LDIR   ?= $(GAMES)/RECOMP_LINUX
 DOCKER ?= docker
-LOBJ    = $(GENSRC:generated/%.c=build/linux/gen_%.o) $(addprefix build/linux/,main.o win32.o ddraw.o user.o movie.o sound.o wide.o start_linux.o)
+LOBJ    = $(GENSRC:generated/%.c=build/linux/gen_%.o) $(addprefix build/linux/,main.o win32.o ddraw.o user.o movie.o sound.o wide.o pad.o start_linux.o)
 LFLAGS  = $(COMMON) -g0 -I/opt/dep/include/SDL2 -I/opt/dep/include
 LLIBS   = -L/opt/dep/lib -lSDL2_test -lSDL2 -lavformat -lavcodec -lswscale -lswresample -lavutil -lm -Wl,-rpath,/opt/dep/lib
 linux-image:

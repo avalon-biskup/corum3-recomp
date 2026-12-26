@@ -17,6 +17,48 @@ enum Aspect: Int, CaseIterable, Identifiable {
     var label: String { self == .original ? "4:3" : self == .tall ? "16:10" : "16:9" }
 }
 
+/// A connected controller; its id stands for the maker and model (runtime/pad.c).
+struct Controller: Identifiable, Equatable {
+    static let any = 0, none = -1
+    let id: Int
+    let name: String
+}
+
+/// Asks the game program which controllers are connected, now and whenever that changes.
+final class ControllerWatch {
+    private let process = Process(), input = Pipe(), output = Pipe()
+    private var text = Data()
+
+    init?(program: URL, changed: @escaping ([Controller]) -> Void) {
+        process.executableURL = program
+        process.arguments = ["--controllers"]
+        process.standardInput = input       // the program ends when this closes
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        output.fileHandleForReading.readabilityHandler = { [weak self] file in
+            let data = file.availableData
+            guard let self = self, !data.isEmpty else { file.readabilityHandler = nil; return }
+            self.text.append(data)
+            // One list: "id name" lines, then an empty line.
+            guard let all = String(data: self.text, encoding: .utf8), all.hasSuffix("\n\n") || all == "\n" else { return }
+            self.text = Data()
+            let last = all.dropLast(all == "\n" ? 1 : 2).components(separatedBy: "\n\n").last ?? ""
+            var list: [Controller] = []
+            for line in last.split(separator: "\n") {
+                let parts = line.split(separator: " ", maxSplits: 1)
+                if parts.count == 2, let id = Int(parts[0]), !list.contains(where: { $0.id == id }) { list.append(Controller(id: id, name: String(parts[1]))) }
+            }
+            DispatchQueue.main.async { changed(list) }
+        }
+        do { try process.run() } catch { return nil }
+    }
+    func stop() {
+        output.fileHandleForReading.readabilityHandler = nil
+        input.fileHandleForWriting.closeFile()
+        process.waitUntilExit()
+    }
+}
+
 /// userdata/settings.txt, "key=number" lines read by read_settings in runtime/user.c.
 struct Settings: Equatable {
     static let windowHeights = [480, 720, 960, 1200, 1440]
@@ -27,6 +69,7 @@ struct Settings: Equatable {
     var smooth = false
     var whole = false
     var vsync = false
+    var controller = Controller.any
 
     init() {}
     init(folder: URL) {
@@ -47,6 +90,7 @@ struct Settings: Equatable {
             case "smooth": smooth = n != 0
             case "whole": whole = n != 0
             case "vsync": vsync = n != 0
+            case "controller": controller = n
             default: break
             }
         }
@@ -54,7 +98,7 @@ struct Settings: Equatable {
     func save(folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let lines = [("width", aspect.rawValue), ("window", window), ("fullscreen", fullscreen ? 1 : 0), ("stretch", stretch ? 1 : 0),
-                     ("smooth", smooth ? 1 : 0), ("whole", whole ? 1 : 0), ("vsync", vsync ? 1 : 0)]
+                     ("smooth", smooth ? 1 : 0), ("whole", whole ? 1 : 0), ("vsync", vsync ? 1 : 0), ("controller", controller)]
         try lines.map { "\($0.0)=\($0.1)\n" }.joined().write(to: folder.appendingPathComponent("settings.txt"), atomically: true, encoding: .utf8)
     }
     func windowLabel(_ height: Int) -> String { "\(aspect.rawValue * height / 480) × \(height)" }

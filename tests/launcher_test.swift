@@ -55,5 +55,12 @@ expect(failure(real.appendingPathComponent("Corum3.exe")).isEmpty, "import again
 expect((try? Data(contentsOf: saves.appendingPathComponent("save/Corum30.sav"))) == Data("mine".utf8), "importing again never touches current saves")
 expect(!failure(work.appendingPathComponent("other")).isEmpty && Importer.check(target) == .ready, "a failed import keeps the working one")
 expect((try fm.contentsOfDirectory(atPath: data.path)).sorted() == ["CORUM3", "userdata"], "no temporary files left")
+// 8bad is above 0x7fff: such ids are negative numbers in settings.txt.
+let pad = Int(Int32(bitPattern: 0x8bad0001)), watcher = Game()
+let end = Date().addingTimeInterval(5)
+while !watcher.controllers.contains(where: { $0.id == pad }), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+expect(watcher.controllers.contains(Controller(id: pad, name: "Test Pad")), "a connected controller is listed")
+watcher.settings.controller = pad
+expect(Settings(folder: saves).controller == pad, "the chosen controller is saved")
 picture("ready.png")
 print(failures == 0 ? "all passed" : "\(failures) FAILED"); exit(failures == 0 ? 0 : 1)

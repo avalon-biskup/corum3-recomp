@@ -161,6 +161,7 @@ static int find_game(void) {
 }
 #endif
 int main(int argc, char **argv) {
+    extern int pad_watch(void); if (argc > 1 && !strcmp(argv[1], "--controllers")) return pad_watch();
     if (argc > 1) { if (!enter(argv[1])) { fprintf(stderr, "%s: Corum3.exe not found\n", argv[1]); return 1; } }
     else if (!find_game()) { app_error("The CORUM3 game folder was not found. Put it next to this program."); return 1; }
     runtime_init("Corum3.exe");

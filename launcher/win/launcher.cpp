@@ -63,6 +63,7 @@ std::vector<Option> g_options = {
     {L"Pixels", "smooth", 1, {{L"Sharp", 0}, {L"Smooth", 1}}, 0},
     {L"Whole-number scaling", "whole", 1, {{L"Off", 0}, {L"On", 1}}, 0},
     {L"VSync", "vsync", 1, {{L"Off", 0}, {L"On", 1}}, 0},
+    {L"Controller", "controller", 1, {{L"Automatic", 0}, {L"Off", -1}}, 0},
 };
 Option& Get(const char* key) {
   for (Option& o : g_options) {
@@ -75,7 +76,22 @@ int Value(const char* key) { return Get(key).choices[size_t(Get(key).selected)].
 void NameSizes() {
   for (Choice& c : Get("window").choices) c.label = std::to_wstring(Value("width") * c.value / 480) + L" × " + std::to_wstring(c.value);
 }
+// The connected controllers: a value stands for the maker and model (runtime/pad.c). A chosen one stays in the list when it isn't connected.
+void ListControllers(const std::vector<Choice>& connected, int chosen) {
+  Option& o = Get("controller");
+  o.choices.resize(2);
+  auto has = [&](int value) { return std::any_of(o.choices.begin(), o.choices.end(), [&](const Choice& c) { return c.value == value; }); };
+  for (const Choice& c : connected) {
+    if (!has(c.value)) o.choices.push_back(c);
+  }
+  if (!has(chosen)) o.choices.push_back({L"Not connected", chosen});
+  for (int i = 0; i < int(o.choices.size()); ++i) {
+    if (o.choices[size_t(i)].value == chosen) o.selected = i;
+  }
+}
+std::vector<Choice> g_controllers;
 void Select(const string& key, int value) {
+  if (key == "controller") return ListControllers(g_controllers, value);
   for (Option& o : g_options) {
     for (int i = 0; key == o.key && i < int(o.choices.size()); ++i) {
       if (o.choices[size_t(i)].value == value) o.selected = i;
@@ -111,7 +127,7 @@ bool SaveSettings() {
 
 // ------------------------------------------------------------------ window
 enum { kPlay = 100, kImport, kAbout, kFirstOption = 200 };
-constexpr UINT kDone = WM_APP + 1, kGameEnded = WM_APP + 2;
+constexpr UINT kDone = WM_APP + 1, kGameEnded = WM_APP + 2, kControllers = WM_APP + 3;
 HWND g_window, g_status, g_play, g_import;
 HFONT g_font, g_bold;
 HBRUSH g_back;
@@ -339,11 +355,74 @@ void StartImport(const fs::path& source) {
   std::thread([source] { PostMessageW(g_window, kDone, 0, LPARAM(new wstring(Import(source)))); }).detach();
 }
 
+// Asks the game program which controllers are connected, now and whenever that changes: "id name" lines, then an empty line.
+HANDLE g_watch = nullptr, g_watch_input = nullptr;
+void WatchControllers() {
+  SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
+  HANDLE input = nullptr, output = nullptr, write = nullptr;
+  if (g_watch || !CreatePipe(&input, &g_watch_input, &inherit, 0)) return;
+  if (!CreatePipe(&output, &write, &inherit, 0)) {
+    CloseHandle(input);
+    CloseHandle(g_watch_input);
+    return;
+  }
+  SetHandleInformation(g_watch_input, HANDLE_FLAG_INHERIT, 0);
+  SetHandleInformation(output, HANDLE_FLAG_INHERIT, 0);
+  STARTUPINFOW start{};
+  start.cb = sizeof(start);
+  start.dwFlags = STARTF_USESTDHANDLES;
+  start.hStdInput = input;
+  start.hStdOutput = start.hStdError = write;
+  const fs::path program = g_app / L"corum3.exe";
+  wstring line = L"\"" + program.wstring() + L"\" --controllers";
+  PROCESS_INFORMATION process{};
+  const BOOL started = CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, TRUE, 0, nullptr, g_app.c_str(), &start, &process);
+  CloseHandle(input);
+  CloseHandle(write);
+  if (!started) {
+    CloseHandle(output);
+    CloseHandle(g_watch_input);
+    return;
+  }
+  CloseHandle(process.hThread);
+  g_watch = process.hProcess;
+  std::thread([output] {
+    string text;
+    char buffer[1024];
+    for (DWORD n = 0; ReadFile(output, buffer, sizeof(buffer), &n, nullptr) && n;) {
+      for (DWORD i = 0; i < n; ++i) {
+        if (buffer[i] != '\r') text += buffer[i];
+        if (text != "\n" && !text.ends_with("\n\n")) continue;
+        auto* list = new std::vector<Choice>;
+        for (size_t at = 0, end; (end = text.find('\n', at)) != string::npos; at = end + 1) {
+          const string entry = text.substr(at, end - at);
+          const size_t space = entry.find(' ');
+          if (space == string::npos) continue;
+          wchar_t name[128] = L"";
+          MultiByteToWideChar(CP_UTF8, 0, entry.c_str() + space + 1, -1, name, 128);
+          list->push_back({name, std::atoi(entry.c_str())});
+        }
+        text.clear();
+        PostMessageW(g_window, kControllers, 0, LPARAM(list));
+      }
+    }
+    CloseHandle(output);
+  }).detach();
+}
+void StopWatching() {
+  if (!g_watch) return;
+  CloseHandle(g_watch_input);  // the program ends when its input closes
+  if (WaitForSingleObject(g_watch, 2000) != WAIT_OBJECT_0) TerminateProcess(g_watch, 0);
+  CloseHandle(g_watch);
+  g_watch = nullptr;
+}
+
 void Play() {
   if (!g_ready || g_busy) return;
   g_message.clear();
   Save();
   ShowWindow(g_window, SW_HIDE);
+  StopWatching();  // the controller is the game's now
   std::thread([] {
     PostMessageW(g_window, kGameEnded, WPARAM(Run(g_data == g_app ? fs::path() : g_game)), 0);
   }).detach();
@@ -481,13 +560,25 @@ LRESULT CALLBACK Procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
       }
       g_message = L"The game stopped unexpectedly. corum3.log, next to this program, says why.";
       Refresh();
+      WatchControllers();
       ShowWindow(window, SW_SHOW);
       SetForegroundWindow(window);
       return 0;
+    case kControllers: {
+      auto* list = reinterpret_cast<std::vector<Choice>*>(l);
+      g_controllers = std::move(*list);
+      delete list;
+      ListControllers(g_controllers, Value("controller"));
+      ShowChoices();
+      return 0;
+    }
     case WM_CLOSE:
       if (!g_busy) DestroyWindow(window);
       return 0;
-    case WM_DESTROY: PostQuitMessage(0); return 0;
+    case WM_DESTROY:
+      StopWatching();
+      PostQuitMessage(0);
+      return 0;
   }
   return DefWindowProcW(window, message, w, l);
 }
@@ -554,7 +645,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                              (GetSystemMetrics(SM_CXSCREEN) - width) / 2, std::max(0, (GetSystemMetrics(SM_CYSCREEN) - height) / 2),
                              width, height, nullptr, nullptr, instance, nullptr);
 
-  const wchar_t* titles[2] = {L"Display", L"Graphics"};
+  const wchar_t* titles[2] = {L"Display", L"Graphics and controller"};
   int y[2];
   for (int c = 0; c < 2; ++c) {
     Add(L"STATIC", titles[c], 0, 24 + c * 364, 436, 200, 26, 0, g_bold);
@@ -566,10 +657,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     Add(L"STATIC", o.label.c_str(), SS_CENTERIMAGE, x, y[o.column], 150, 26, 0, g_font);
     o.combo = Add(L"COMBOBOX", o.label.c_str(), CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, x + 152, y[o.column], 176, 260,
                   kFirstOption + int(i), g_font);
+    if (!std::strcmp(o.key, "controller")) SendMessageW(o.combo, CB_SETDROPPEDWIDTH, WPARAM(S(300)), 0);
     SetWindowTheme(o.combo, L"DarkMode_CFD", nullptr);
     y[o.column] += 34;
   }
-  Add(L"BUTTON", L"About", BS_OWNERDRAW | WS_TABSTOP, 632, bottom - 48, 84, 26, kAbout, g_font);
+  Add(L"BUTTON", L"About", BS_OWNERDRAW | WS_TABSTOP, 632, 434, 84, 26, kAbout, g_font);
   g_status = Add(L"STATIC", L"", 0, 24, bottom + 2, 400, 44, 0, g_font);
   g_import = Add(L"BUTTON", L"", BS_OWNERDRAW | WS_TABSTOP, 440, bottom, 150, 34, kImport, g_font);
   g_play = Add(L"BUTTON", L"Play", BS_OWNERDRAW | WS_TABSTOP, 602, bottom, 114, 34, kPlay, g_font);
@@ -579,6 +671,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   ShowChoices();
   Refresh();
   ShowWindow(g_window, SW_SHOWNORMAL);
+  WatchControllers();
   SetFocus(g_ready ? g_play : g_import);
   if (const wchar_t* test_import = _wgetenv(L"CORUM_LAUNCHER_IMPORT")) StartImport(test_import);
   if (_wgetenv(L"CORUM_LAUNCHER_PICTURE")) SetTimer(g_window, 1, 1500, nullptr);

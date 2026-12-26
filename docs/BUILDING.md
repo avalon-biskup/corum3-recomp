@@ -22,10 +22,15 @@ The app runs on macOS 11 or later (Apple Silicon) with nothing to install: SDL2 
 (only the AVI/OGG formats the game uses) built for macOS 11 are in `mac/` and are copied into the app. Alt+Enter toggles full screen.
 
 Runtime files: `main.c` memory and dispatch, `win32.c` files/memory/INI, `user.c` window, keyboard and messages,
-`ddraw.c` graphics, `movie.c` movie playback. `sound.c` mixes DirectSound effects
+`pad.c` controllers, `ddraw.c` graphics, `movie.c` movie playback. `sound.c` mixes DirectSound effects
 and the CD music (read from `CORUM3/Music/trackNN.ogg` through an emulated CD drive). Saves and settings go to `../userdata`.
 
 Default keys (the game's own): arrows move, X attacks, Escape opens the menu, Return confirms; Z, C, S, V are other actions.
+
+Controllers press the game's keys (the table is in `runtime/pad.c`). The `controller` setting is 0 for any, -1 for none, or the maker and model as one
+number. `corum3 --controllers` prints the connected ones, now and after each change, for the Mac and Windows launchers; the Linux launcher asks SDL itself.
+`RC_PAD=NAME,VENDOR,PRODUCT` (hex) plugs in a made-up controller, pressed with `pad a 200` or `pad leftx+ 500` lines in the `RC_CTL` file.
+`CORUM_LAUNCHER_PAD=NAME` does the same for the Linux launcher's list.
 
 Test aids (environment): `RC_SHOTS=dir` with `RC_SHOT_MS=n` saves frames, `RC_KEYS="3000:Escape,6000:Return"` presses keys,
 `RC_QUIT_MS` / `RC_CLOSE_MS` end the run, `SDL_VIDEODRIVER=dummy` hides the window, `SDL_AUDIODRIVER=dummy` mutes it,
@@ -36,7 +41,7 @@ Launcher (`launcher/mac` SwiftUI, `launcher/win` Win32, `launcher/linux` SDL3 + 
 the first launch, copies them, edits the settings and starts the game. It accepts only the Corum3.exe the code was translated from (SHA-1 in each launcher).
 Game copy, saves and log: `~/Library/Application Support/Corum III` (`$CORUM_DATA` overrides), `~/.local/share/Corum III`, or the program's folder on Windows.
 Settings are `key=number` lines in `userdata/settings.txt`, read by `read_settings` in `runtime/user.c`: `width` (640, 768, 848), `window` (height),
-`fullscreen`, `stretch`, `smooth`, `whole`, `vsync`. `RC_WIDE=640|768|848` overrides the width. `CORUM_LAUNCHER_IMPORT=folder` (Windows, Linux) imports at start, for tests.
+`fullscreen`, `stretch`, `smooth`, `whole`, `vsync`, `controller`. `RC_WIDE=640|768|848` overrides the width. `CORUM_LAUNCHER_IMPORT=folder` (Windows, Linux) imports at start, for tests.
 RecompLauncher: `recomplauncher.json` describes the game to it (setup, settings, saves), and each package holds a copy. It starts the launcher with
 `--play --game=folder`, which checks the game and starts it without the window, or stops with exit code 20 (no game files) or 21 (another version).
 When `RECOMPLAUNCHER_DATA` is set, everything the game writes goes there. `make release` puts the three downloads in `build/release`.

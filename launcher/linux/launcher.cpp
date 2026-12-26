@@ -63,6 +63,7 @@ std::vector<Option> g_options = {
     {"Pixels", "smooth", 1, {{"Sharp", 0}, {"Smooth", 1}}, 0},
     {"Whole-number scaling", "whole", 1, {{"Off", 0}, {"On", 1}}, 0},
     {"VSync", "vsync", 1, {{"Off", 0}, {"On", 1}}, 0},
+    {"Controller", "controller", 1, {{"Automatic", 0}, {"Off", -1}}, 0},
 };
 Option& Get(const char* key) {
   for (Option& o : g_options) {
@@ -75,7 +76,22 @@ int Value(const char* key) { return Get(key).choices[size_t(Get(key).selected)].
 void NameSizes() {
   for (Choice& c : Get("window").choices) c.label = std::to_string(Value("width") * c.value / 480) + " × " + std::to_string(c.value);
 }
+// The connected controllers: a value stands for the maker and model (runtime/pad.c). A chosen one stays in the list when it isn't connected.
+void ListControllers(const std::vector<Choice>& connected, int chosen) {
+  Option& o = Get("controller");
+  o.choices.resize(2);
+  auto has = [&](int value) { return std::any_of(o.choices.begin(), o.choices.end(), [&](const Choice& c) { return c.value == value; }); };
+  for (const Choice& c : connected) {
+    if (!has(c.value)) o.choices.push_back(c);
+  }
+  if (!has(chosen)) o.choices.push_back({"Not connected", chosen});
+  for (int i = 0; i < int(o.choices.size()); ++i) {
+    if (o.choices[size_t(i)].value == chosen) o.selected = i;
+  }
+}
+std::vector<Choice> g_controllers;
 void Select(const string& key, int value) {
+  if (key == "controller") return ListControllers(g_controllers, value);
   for (Option& o : g_options) {
     for (int i = 0; key == o.key && i < int(o.choices.size()); ++i) {
       if (o.choices[size_t(i)].value == value) o.selected = i;
@@ -303,6 +319,19 @@ void Play() {
   std::thread([] { Report(g_game_code, Run()); }).detach();
 }
 
+void FindControllers() {
+  int count = 0;
+  SDL_JoystickID* ids = SDL_GetGamepads(&count);
+  g_controllers.clear();
+  for (int i = 0; ids && i < count; ++i) {
+    const int model = int(uint32_t(SDL_GetGamepadVendorForID(ids[i])) << 16 | SDL_GetGamepadProductForID(ids[i]));
+    const char* name = SDL_GetGamepadNameForID(ids[i]);
+    if (model != 0 && model != -1) g_controllers.push_back({name ? name : "Controller", model});
+  }
+  SDL_free(ids);
+  ListControllers(g_controllers, Value("controller"));
+}
+
 void CheckFiles() {
   g_ready = Ready(g_game);
   g_music = HasMusic(g_game);
@@ -381,7 +410,7 @@ void Draw(float s, SDL_Texture* picture, float picture_w, float picture_h, ImFon
   }
   list->AddRectFilledMultiColor({0, h - fade}, {w, h + 1}, kClear, kClear, kBackground, kBackground);
 
-  const char* titles[2] = {"Display", "Graphics"};
+  const char* titles[2] = {"Display", "Graphics and controller"};
   float y[2];
   for (int c = 0; c < 2; ++c) {
     ImGui::PushFont(font, 18 * s);
@@ -413,7 +442,7 @@ void Draw(float s, SDL_Texture* picture, float picture_w, float picture_h, ImFon
   }
 
   const float bottom = Bottom();
-  if (Button("About", {632 * s, (bottom - 48) * s}, {84 * s, 26 * s}, !g_busy, false)) ImGui::OpenPopup("about");
+  if (Button("About", {632 * s, (kPicture + 16) * s}, {84 * s, 26 * s}, !g_busy, false)) ImGui::OpenPopup("about");
   About(s, font);
   const string status = g_busy              ? "Importing game files…"
                         : !g_message.empty() ? g_message
@@ -555,6 +584,17 @@ int main(int argc, char** argv) {
   float styled = 0;
   SDL_ShowWindow(g_window);
 
+  if (const char* test_pad = std::getenv("CORUM_LAUNCHER_PAD")) {  // a made-up controller of this name
+    SDL_VirtualJoystickDesc pad;
+    SDL_INIT_INTERFACE(&pad);
+    pad.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    pad.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    pad.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    pad.vendor_id = 0x8bad;
+    pad.product_id = 1;
+    pad.name = test_pad;
+    if (!SDL_AttachVirtualJoystick(&pad)) std::fprintf(stderr, "%s\n", SDL_GetError());
+  }
   const char* test_picture = std::getenv("CORUM_LAUNCHER_PICTURE");
   if (const char* test_import = std::getenv("CORUM_LAUNCHER_IMPORT")) StartImport(test_import);
   for (int frames = 0, active = 0; ;) {
@@ -565,6 +605,7 @@ int main(int argc, char** argv) {
       active = 10;  // a few frames, so hover and menus settle
       if (g_playing) continue;
       ImGui_ImplSDL3_ProcessEvent(&event);
+      if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) FindControllers();
       if (event.type == SDL_EVENT_DROP_FILE && event.drop.data) StartImport(event.drop.data);
       if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) quit = true;
     }

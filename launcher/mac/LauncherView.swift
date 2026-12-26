@@ -51,7 +51,7 @@ struct LauncherView: View {
             Row("Aspect ratio") {
                 Picker("Aspect ratio", selection: $game.settings.aspect) {
                     ForEach(Aspect.allCases) { Text($0.label).tag($0) }
-                }.pickerStyle(SegmentedPickerStyle())
+                }.pickerStyle(SegmentedPickerStyle()).help("Wider shapes show more of the map. Movies always play in 4:3.")
             }
             Row("Mode") {
                 Picker("Mode", selection: $game.settings.fullscreen) {
@@ -74,7 +74,7 @@ struct LauncherView: View {
     }
 
     private var graphics: some View {
-        Column("Graphics") {
+        Column("Graphics and controller") {
             Row("Pixels") {
                 Picker("Pixels", selection: $game.settings.smooth) {
                     Text("Sharp").tag(false)
@@ -87,10 +87,21 @@ struct LauncherView: View {
                     .help("Every pixel the same size, with black bars around the picture.")
             }
             Row("VSync") { Toggle("VSync", isOn: $game.settings.vsync).toggleStyle(SwitchToggleStyle(tint: GameInfo.accent)) }
-            Text("Drawn at \(game.settings.aspect.rawValue) × 480. Movies always play in 4:3.")
-                .font(.callout).foregroundColor(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+            Row("Controller") {
+                Picker("Controller", selection: $game.settings.controller) {
+                    Text("Automatic").tag(Controller.any)
+                    Text("Off").tag(Controller.none)
+                    ForEach(game.controllers) { Text($0.name).tag($0.id) }
+                    if missing { Text("Not connected").tag(game.settings.controller) }
+                }.help("Automatic uses any controller, even one connected while you play.")
+            }
         }
+    }
+
+    /// The chosen controller isn't connected now.
+    private var missing: Bool {
+        let id = game.settings.controller
+        return id != Controller.any && id != Controller.none && !game.controllers.contains { $0.id == id }
     }
 
     private var footer: some View {

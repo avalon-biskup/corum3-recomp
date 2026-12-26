@@ -14,12 +14,13 @@ u64 now_us(void) { u64 r = real_us(); if (!base_real) base_real = base_game = r;
 u64 now_ms(void) { return now_us()/1000; }
 static void set_speed(double v) { u64 g = now_us(); base_real = real_us(); base_game = g; speed = v; }
 void sleep_ms(u32 ms) { if (ms > 100) ms = 100; if (ms) SDL_Delay((u32)(ms/speed)); }
+void pad_init(int chosen); void pad_event(const SDL_Event *e); void pad_keys(u8 *keys); void pad_press(const char *what, int ms);    /* pad.c */
 /* What the launcher chose: "key=number" lines in userdata/settings.txt.  width: the picture (640 = 4:3, 768 = 16:10, 848 = 16:9);
-   window: window height, 0 = fit the screen.  RC_WIDE overrides the width. */
-static struct { int width, window, fullscreen, stretch, smooth, whole, vsync; } set = {640, 0, 0, 0, 0, 0, 0};
+   window: window height, 0 = fit the screen; controller: see pad.c.  RC_WIDE overrides the width. */
+static struct { int width, window, fullscreen, stretch, smooth, whole, vsync, controller; } set = {640, 0, 0, 0, 0, 0, 0, 0};
 static void read_settings(void) {
     static const struct { const char *key; int *v; } keys[] = {{"width", &set.width}, {"window", &set.window}, {"fullscreen", &set.fullscreen},
-        {"stretch", &set.stretch}, {"smooth", &set.smooth}, {"whole", &set.whole}, {"vsync", &set.vsync}};
+        {"stretch", &set.stretch}, {"smooth", &set.smooth}, {"whole", &set.whole}, {"vsync", &set.vsync}, {"controller", &set.controller}};
     char p[1100], l[100], k[32]; int v; snprintf(p, sizeof p, "%s/settings.txt", g_user); FILE *f = fopen(p, "r");
     if (f) { while (fgets(l, sizeof l, f)) if (sscanf(l, "%31[a-z]=%d", k, &v) == 2) for (unsigned j = 0; j < sizeof keys/sizeof *keys; j++) if (!strcmp(k, keys[j].key)) *keys[j].v = v;
         fclose(f); }
@@ -47,6 +48,7 @@ void video_init(void) {
     extern void window_icon(SDL_Window *w); window_icon(win);
 #endif
     SDL_RenderSetIntegerScale(ren, set.whole && !set.stretch); fit_picture((int)rc_w, 480);
+    pad_init(set.controller);
 }
 /* Test aids: RC_SHOTS=dir saves a BMP every RC_SHOT_MS; RC_KEYS="3000:Return,3500:Down" presses keys; RC_QUIT_MS ends the run. */
 static u64 t0; static u8 fake[SDL_NUM_SCANCODES], keys[SDL_NUM_SCANCODES];
@@ -54,7 +56,7 @@ static void save_frame(const char *p) {
     SDL_Surface *s = frame ? SDL_CreateRGBSurfaceWithFormatFrom(frame, tw, th, 32, tw*4, SDL_PIXELFORMAT_ARGB8888) : 0;
     if (s) { SDL_SaveBMP(s, p); SDL_FreeSurface(s); }
 }
-/* RC_CTL=file: commands appended to the file run live: key NAME [ms] | shot PATH | speed N | poke ADDR VAL | peek ADDR | msg M W L | quit (hex) */
+/* RC_CTL=file: commands appended to the file run live: key NAME [ms] | pad CONTROL [ms] | shot PATH | speed N | poke ADDR VAL | peek ADDR | msg M W L | quit (hex) */
 static u64 until[SDL_NUM_SCANCODES];
 static void control(void) {
     static const char *path; static int init; static long at; static u64 next; if (!init) { init = 1; path = getenv("RC_CTL"); } if (!path) return;
@@ -64,6 +66,7 @@ static void control(void) {
             for (char *c = a; *c; c++) if (*c == '_') *c = ' ';
             SDL_Scancode k = SDL_GetScancodeFromName(a);
             if (k) until[k] = now_ms() + (u64)ms; else fprintf(stderr, "ctl: no key %s\n", a); }
+        else if (sscanf(l, "pad %299s %d", a, &ms) >= 1) pad_press(a, ms);
         else if (sscanf(l, "shot %299s", a) == 1) save_frame(a); else if (sscanf(l, "speed %lf", &v) == 1 && v > 0) set_speed(v); else if (!strncmp(l, "quit", 4)) exit(0);
         else { u32 x, y, z;
             if (sscanf(l, "poke %x %x", &x, &y) == 2) W32(g_mem, x, y);
@@ -86,7 +89,7 @@ static void test_hooks(void) {
 }
 const u8 *key_state(void) {
     test_hooks();
-    const u8 *s = SDL_GetKeyboardState(0); for (int k = 0; k < SDL_NUM_SCANCODES; k++) keys[k] = s[k] | fake[k]; return keys;
+    const u8 *s = SDL_GetKeyboardState(0); for (int k = 0; k < SDL_NUM_SCANCODES; k++) keys[k] = s[k] | fake[k]; pad_keys(keys); return keys;
 }
 void video_present(const u8 *bits, int w, int h, int pitch, int bpp, const u32 *pal) {
     if (!tex || w != tw || h != th) {
@@ -125,6 +128,7 @@ void pump(void) {
             if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)) {
                 if (!e.key.repeat) SDL_SetWindowFullscreen(win, SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP); break; }
             u32 vk = sc_to_vk(e.key.keysym.scancode); if (vk) post_msg(e.type == SDL_KEYDOWN ? 0x100 : 0x101, vk, e.type == SDL_KEYDOWN ? 1 : 0xc0000001u); break; }
+        case SDL_CONTROLLERDEVICEADDED: case SDL_CONTROLLERDEVICEREMOVED: pad_event(&e); break;
         case SDL_WINDOWEVENT: if (e.window.event == SDL_WINDOWEVENT_EXPOSED) SDL_RenderPresent(ren); break;
     }
     key_state();
