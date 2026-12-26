@@ -1,52 +1,181 @@
-# Corum III static recompilation
+<div align="center">
 
-`tools/analyze.py` finds the code in Corum3.exe, `tools/recomp.py` turns it into C in `generated/`,
-and `runtime/` supplies guest memory, dispatch and Windows API replacements.
+<img src="docs/banner.jpg" alt="Corum III: Chaotic Magic" width="100%">
 
-    make translate   # regenerate C from ../CORUM3/Corum3.exe (needs the Python capstone package)
-    make -j10        # build build/corum3
-    make app         # builds $GAMES/RECOMP/Corum III/Corum III.app (icon from assets/icon.png)
-    make run         # RC_VERBOSE=1 logs files, 2 logs every API call
-    make launcher-test  # import, saves and settings of the Mac launcher
-    make test        # compare translated instructions with x86 (needs Rosetta)
+# Corum III Recomp
 
-- After a fresh clone, put the game folder at `../CORUM3` and run `make translate` first: `generated/` is not in git.
-- Finished builds go under `$GAMES` (default `build/out`); set `GAMES = /some/folder` in `local.mk`.
-- `generated/` is derived from the game's code: do not share it. `tools/` and `runtime/` contain none.
-- The game folder is only read. Files the game writes go to ../userdata (or $CORUM_USER).
-- "missed code target X": add X to extra.txt, then `make translate`.
+**The 1999 action RPG, in English and in widescreen, as a native program.**<br>
+Play *Corum III: Chaotic Magic* on a modern Mac, Windows or Linux PC. No emulator, no Windows 98, no CD in the drive.
 
-The app runs on macOS 11 or later (Apple Silicon) with nothing to install: SDL2 2.32.10 and a trimmed FFmpeg 9.1
-(only the AVI/OGG formats the game uses) built for macOS 11 are in `mac/` and are copied into the app. Alt+Enter toggles full screen.
+![macOS 11+](https://img.shields.io/badge/macOS-11%2B%20·%20Apple%20silicon-1f6feb?style=flat-square&logo=apple)
+![Windows](https://img.shields.io/badge/Windows-10%20and%2011%20·%2064--bit-0078d4?style=flat-square)
+![Linux](https://img.shields.io/badge/Linux-Ubuntu%2026.04%20·%20x86--64-e95420?style=flat-square&logo=ubuntu&logoColor=white)
+![Widescreen](https://img.shields.io/badge/widescreen-16%3A9%20and%2016%3A10-2ea043?style=flat-square)
+![English](https://img.shields.io/badge/text-English-8957e5?style=flat-square)
 
-Runtime files: `main.c` memory and dispatch, `win32.c` files/memory/INI, `user.c` window, keyboard and messages,
-`ddraw.c` graphics, `movie.c` movie playback. `sound.c` mixes DirectSound effects
-and the CD music (read from `CORUM3/Music/trackNN.ogg` through an emulated CD drive). Saves and settings go to `../userdata`.
+[Before and after](#-before-and-after) · [In English](#-in-english) · [The launcher](#%EF%B8%8F-the-launcher) · [Get started](#-get-started) · [How it works](#-how-it-works) · [Build it](#-build-it-yourself) · [Credits](#-built-on-the-work-of-others)
 
-Default keys (the game's own): arrows move, X attacks, Escape opens the menu, Return confirms; Z, C, S, V are other actions.
+</div>
 
-Test aids (environment): `RC_SHOTS=dir` with `RC_SHOT_MS=n` saves frames, `RC_KEYS="3000:Escape,6000:Return"` presses keys,
-`RC_QUIT_MS` / `RC_CLOSE_MS` end the run, `SDL_VIDEODRIVER=dummy` hides the window, `SDL_AUDIODRIVER=dummy` mutes it,
-`RC_WAV=file` records the mixed sound (raw 44.1 kHz 16-bit stereo), `RC_AUDIO_STATS=1` prints levels at exit, and
-`RC_CTL=file` runs commands appended to that file while the game plays (see `control` in `runtime/user.c`).
+<br>
 
-Launcher (`launcher/mac` SwiftUI, `launcher/win` Win32, `launcher/linux` SDL3 + Dear ImGui): a separate program that asks for the game files on
-the first launch, copies them, edits the settings and starts the game. It accepts only the Corum3.exe the code was translated from (SHA-1 in each launcher).
-Game copy, saves and log: `~/Library/Application Support/Corum III` (`$CORUM_DATA` overrides), `~/.local/share/Corum III`, or the program's folder on Windows.
-Settings are `key=number` lines in `userdata/settings.txt`, read by `read_settings` in `runtime/user.c`: `width` (640, 768, 848), `window` (height),
-`fullscreen`, `stretch`, `smooth`, `whole`, `vsync`. `RC_WIDE=640|768|848` overrides the width. `CORUM_LAUNCHER_IMPORT=folder` (Windows, Linux) imports at start, for tests.
-`patches.txt` lists the changes made to the game while translating, `runtime/wide.c` handles the camera, black bars and HUD.
+<p align="center">
+  <img src="docs/town.jpg" alt="The town of Ray'radon, in widescreen" width="80%">
+</p>
 
-Windows: `make windows` cross-compiles and writes `$GAMES/RECOMP_WINDOWS/Corum III for Windows.zip` (needs Homebrew `mingw-w64`; Windows SDL2 and FFmpeg files are in `win/`).
-`win/ffmpeg` is FFmpeg 9.1 with only the game's formats (4 MB instead of 124 MB), built with mingw-w64 from the official source:
-`configure --prefix=/ffmpeg --enable-cross-compile --cross-prefix=x86_64-w64-mingw32- --arch=x86_64 --target-os=mingw32 --disable-x86asm
---enable-shared --disable-static --disable-programs --disable-doc --disable-network --disable-autodetect --disable-everything --disable-avdevice
---disable-avfilter --enable-demuxer=avi,ogg --enable-decoder=indeo5,msrle,msvideo1,pcm_s16le,pcm_u8,vorbis --enable-protocol=file --enable-swscale
---enable-swresample --extra-ldflags=-static-libgcc --extra-libs="-Wl,-Bstatic -lwinpthread -Wl,-Bdynamic"` (the last option avoids needing libwinpthread-1.dll).
-There the program logs to `corum3.log` next to itself. Windows-only code: `#ifdef _WIN32` in `main.c`, `win32.c`, `user.c`, and `start_win.c`.
+## ✨ At a glance
 
-Linux: `make linux-image` (once), then `make linux`, builds `$GAMES/RECOMP_LINUX/Corum_III-x86_64.AppImage` in a Docker container (`linux/`).
-It is built on Ubuntu 22.04 and made for Ubuntu 26.04; SDL2 and the trimmed FFmpeg are inside, and SDL finds the desktop's own display and sound
-libraries at run time. The launcher is the AppImage's `AppRun`; with `--play` the game starts at once. The Docker machine must be able to write to
-this folder and run x86-64 programs, for example: `colima start corum --vm-type vz --vz-rosetta --mount-type virtiofs --mount "$PWD":w`.
-Linux-only code: `start_linux.c` and the `__linux__` parts of `main.c` and `user.c`.
+| | |
+|---|---|
+| 🖥️ **Real widescreen** | 16:9 and 16:10 show more of the world, with nothing stretched. The original 4:3 is one click away |
+| 🇬🇧 **English text** | Made for the English version of the game: story, menus and items |
+| ⚡ **A native program** | The game's own code, translated to C and compiled for your computer |
+| 🎵 **Music without the CD** | The 36 tracks of the music disc play from files |
+| 🗂️ **A simple launcher** | Asks for your game files once, checks them, then remembers your settings |
+| 🍎🪟🐧 **macOS, Windows and Linux** | Nothing else to install |
+
+## 🎨 Before and after
+
+The same places in both: the original 4:3 view on the left, 16:9 on the right. The game draws more of its map, so you
+see further on the sides. Characters and scenery keep their size and shape.
+
+**The forest:** more trees and flowers around the scene
+
+<p align="center">
+  <img src="docs/forest-before.jpg" alt="Forest, before: 4:3" width="42%">
+  <img src="docs/forest-after.jpg" alt="Forest, after: 16:9" width="56%">
+</p>
+
+**A street in Ray'radon:** the whole cart, the path and the next house come into view
+
+<p align="center">
+  <img src="docs/street-before.jpg" alt="Street, before: 4:3" width="42%">
+  <img src="docs/street-after.jpg" alt="Street, after: 16:9" width="56%">
+</p>
+
+**The town square:** buildings, benches and trees on both sides
+
+<p align="center">
+  <img src="docs/square-before.jpg" alt="Town square, before: 4:3" width="42%">
+  <img src="docs/square-after.jpg" alt="Town square, after: 16:9" width="56%">
+</p>
+
+**Menus:** centred, while your health and items stay in the corner
+
+<p align="center">
+  <img src="docs/items-before.jpg" alt="Item menu, before: 4:3" width="42%">
+  <img src="docs/items-after.jpg" alt="Item menu, after: 16:9" width="56%">
+</p>
+
+<p align="center"><sub>Before: 640x480. After: 848x480. Both come from this version, enlarged twice; villagers walk about, so they may have moved.
+Click a picture to see it full size. Movies and single-screen scenes stay in 4:3, between black bars.</sub></p>
+
+## 🇬🇧 In English
+
+Corum III came out in Korea in 1999. This project runs the **English version**, so the story, the menus and the items can be
+read from the first scene.
+
+<p align="center">
+  <img src="docs/story-1.jpg" alt="The Dark Lords speak, in English" width="49%">
+  <img src="docs/story-2.jpg" alt="Balos, in English" width="49%">
+</p>
+
+> [!IMPORTANT]
+> The translation is part of the game files, not of this project. You need the release named
+> **"Full-rip With an English Translation"**. The launcher checks the version and refuses any other.
+
+## 🗂️ The launcher
+
+<p align="center"><img src="docs/launcher.png" alt="The Linux launcher, on the first start" width="70%"></p>
+
+| Setting | Choices |
+|---|---|
+| **Aspect ratio** | 4:3, 16:10 or 16:9 |
+| **Mode** | Window or full screen (Alt+Enter switches while you play) |
+| **Window size** | From 480 to 1440 lines |
+| **Other screen shapes** | Black bars, or stretch the picture to fill the screen |
+| **Pixels** | Sharp or smooth |
+| **Whole-number scaling** | Every pixel the same size |
+| **VSync** | Keeps the picture from tearing |
+
+## 🚀 Get started
+
+1. **Get the game.** Find "Full-rip With an English Translation" and extract the archive. This project contains no game files.
+2. **Open Corum III.**
+   - **macOS:** open `Corum III.app`. If the Mac blocks it, allow it in System Settings > Privacy & Security.
+   - **Windows:** extract the zip and open `Corum III.exe`. If Windows warns you, choose *More info*, then *Run anyway*.
+   - **Linux:** make the AppImage executable, then open it.
+3. **Import the game.** Click **Import game files…** and choose the game's folder, the one with `Corum3.exe`, `Data` and `Music`.
+   It is copied once, and the original is never changed.
+4. **Click Play.**
+
+| Key | Action |
+|---|---|
+| Arrows | Move |
+| X | Attack |
+| Return | Confirm |
+| Escape | Menu |
+| Z, C, S, V | Other actions |
+
+<details>
+<summary><b>Where are my saves?</b></summary>
+<br>
+
+In the `userdata` folder, next to the imported game and the `corum3.log` file:
+
+| System | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/Corum III` |
+| Windows | the program's own folder |
+| Linux | `~/.local/share/Corum III` |
+
+The English release comes with a saved game in the first slot. It isn't yours: you can save over it.
+
+</details>
+
+## 🔧 How it works
+
+This is a **static recompilation**. A tool reads the 1999 Windows program once and turns its x86 instructions into C, which is
+then compiled for each system. Around it, a small runtime stands in for Windows 98:
+
+- **Graphics:** the game's DirectDraw calls end up on your screen through SDL.
+- **Sound and music:** DirectSound effects are mixed here, and an emulated CD drive plays the music files.
+- **Movies:** the original videos are decoded by FFmpeg.
+- **Widescreen:** the camera, map, effects and interface are adjusted as the code is translated. The changes are listed in
+  [patches.txt](patches.txt).
+
+## 🛠️ Build it yourself
+
+You need the game folder at `../CORUM3`, next to this one, and Python with `capstone`.
+
+```sh
+make translate    # turn the game's code into C
+make app          # macOS
+make windows      # Windows, from a Mac with mingw-w64
+make linux-image && make linux    # Linux, in a Docker container
+```
+
+The details, tests and inner workings are in [docs/BUILDING.md](docs/BUILDING.md).
+
+> [!NOTE]
+> The translated code comes from the game itself. It is made on your computer, is not in this repository, and must not be shared.
+
+## 🧱 Built on the work of others
+
+| Project | What it does here |
+|---|---|
+| [SDL](https://libsdl.org) | Window, sound and keyboard, and the Linux launcher |
+| [FFmpeg](https://ffmpeg.org) | Movies and music |
+| [Capstone](https://www.capstone-engine.org) | Reads the game's instructions during translation |
+| [Dear ImGui](https://github.com/ocornut/imgui), [stb_image](https://github.com/nothings/stb) and [Roboto](https://fonts.google.com/specimen/Roboto) | The Linux launcher |
+| [AppImage runtime](https://github.com/AppImage/type2-runtime) | Makes the Linux version a single file |
+
+The English translation is the work of others too, and comes with the game files.
+
+**Made for this project:** the translator, the runtime, widescreen, the launchers and the packaging for the three systems.
+
+---
+
+<div align="center">
+<sub>A fan project, not made or approved by Hicom Entertainment. Corum III and its artwork, including the pictures here, are © 1999 Hicom Entertainment.</sub>
+</div>

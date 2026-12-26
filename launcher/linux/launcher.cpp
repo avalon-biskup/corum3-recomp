@@ -344,6 +344,26 @@ int Rows() {
 }
 float Bottom() { return kPicture + 20 + 34 + float(Rows()) * 34 + 14; }
 
+void About(float s, ImFont* font) {
+  const ImGuiViewport* view = ImGui::GetMainViewport();
+  ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, {0.5f, 0.5f});
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {24 * s, 20 * s});
+  if (ImGui::BeginPopupModal("about", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize)) {
+    ImGui::PushFont(font, 18 * s);
+    ImGui::TextUnformatted(kName);
+    ImGui::PopFont();
+    ImGui::TextUnformatted("The 1999 game as a native program, rebuilt by static recompilation.");
+    ImGui::Spacing();
+    ImGui::TextLinkOpenURL("github.com/avalon-biskup/corum3-recomp", "https://github.com/avalon-biskup/corum3-recomp");
+    ImGui::Spacing();
+    ImGui::TextUnformatted("A fan project. Corum III is © 1999 Hicom Entertainment.");
+    ImGui::Spacing();
+    if (ImGui::Button("Close", {90 * s, 30 * s}) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+  }
+  ImGui::PopStyleVar();
+}
+
 void Draw(float s, SDL_Texture* picture, float picture_w, float picture_h, ImFont* font) {
   const ImGuiViewport* view = ImGui::GetMainViewport();
   ImGui::SetNextWindowPos(view->Pos);
@@ -392,6 +412,8 @@ void Draw(float s, SDL_Texture* picture, float picture_w, float picture_h, ImFon
   }
 
   const float bottom = Bottom();
+  if (Button("About", {632 * s, (bottom - 48) * s}, {84 * s, 26 * s}, !g_busy, false)) ImGui::OpenPopup("about");
+  About(s, font);
   const string status = g_busy              ? "Importing game files…"
                         : !g_message.empty() ? g_message
                         : !g_ready           ? "Import your Corum III game folder to play (English full-rip version)."
@@ -432,6 +454,8 @@ void Style(float s) {
   set(ImGuiCol_Header, Accent(0.8f));
   set(ImGuiCol_HeaderHovered, Accent());
   set(ImGuiCol_HeaderActive, Accent(0.7f));
+  set(ImGuiCol_TextLink, IM_COL32(255, 160, 80, 255));
+  set(ImGuiCol_ModalWindowDimBg, IM_COL32(0, 0, 0, 150));
   set(ImGuiCol_NavCursor, IM_COL32(255, 255, 255, 200));
 }
 

@@ -24,6 +24,15 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { !game.running }
 
     @objc func importFiles() { game.chooseFiles() }
+    @objc func showAbout() {
+        let centred = NSMutableParagraphStyle()
+        centred.alignment = .center
+        let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor, .paragraphStyle: centred]
+        let text = NSMutableAttributedString(string: GameInfo.about + "\n\n", attributes: plain)
+        text.append(NSAttributedString(string: GameInfo.page, attributes: plain.merging([.link: URL(string: "https://" + GameInfo.page)!]) { $1 }))
+        text.append(NSAttributedString(string: "\n\n" + GameInfo.rights, attributes: plain))
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: text])
+    }
     @objc func showData() { game.showData() }
 
     func makeMenu() -> NSMenu {
@@ -35,8 +44,9 @@ final class Delegate: NSObject, NSApplicationDelegate {
         }
         let bar = NSMenu(), mine = [NSMenuItem(title: "Import Game Files…", action: #selector(importFiles), keyEquivalent: "o"),
                                     NSMenuItem(title: "Show Game Data in Finder", action: #selector(showData), keyEquivalent: "")]
-        mine.forEach { $0.target = self }
-        bar.addItem(menu(GameInfo.name, [NSMenuItem(title: "About \(GameInfo.name)", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""), .separator(),
+        let about = NSMenuItem(title: "About \(GameInfo.name)", action: #selector(showAbout), keyEquivalent: "")
+        (mine + [about]).forEach { $0.target = self }
+        bar.addItem(menu(GameInfo.name, [about, .separator(),
                                          NSMenuItem(title: "Hide \(GameInfo.name)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
                                          NSMenuItem(title: "Quit \(GameInfo.name)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")]))
         bar.addItem(menu("File", mine + [.separator(), NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")]))

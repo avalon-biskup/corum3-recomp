@@ -2,6 +2,9 @@ import SwiftUI
 
 enum GameInfo {
     static let name = "Corum III"
+    static let about = "The 1999 game as a native program, rebuilt by static recompilation."
+    static let page = "github.com/avalon-biskup/corum3-recomp"
+    static let rights = "A fan project. Corum III is © 1999 Hicom Entertainment."
     static let exeSHA1 = "36bdaf2d8487d2978ae034d46fc80038bdd57da1"   // the Corum3.exe the program was translated from
     static let accent = Color(red: 0.80, green: 0.40, blue: 0.08)
     static let background = Color(red: 0.059, green: 0.059, blue: 0.059)

@@ -106,7 +106,7 @@ bool SaveSettings() {
 }
 
 // ------------------------------------------------------------------ window
-enum { kPlay = 100, kImport, kFirstOption = 200 };
+enum { kPlay = 100, kImport, kAbout, kFirstOption = 200 };
 constexpr UINT kDone = WM_APP + 1, kGameEnded = WM_APP + 2;
 HWND g_window, g_status, g_play, g_import;
 HFONT g_font, g_bold;
@@ -367,6 +367,27 @@ void Paint(HDC dc) {
   g.FillRectangle(&gradient, 0, h - fade, w, fade);
 }
 
+HRESULT CALLBACK OpenLink(HWND, UINT message, WPARAM, LPARAM link, LONG_PTR) {
+  if (message == TDN_HYPERLINK_CLICKED) ShellExecuteW(nullptr, L"open", reinterpret_cast<const wchar_t*>(link), nullptr, nullptr, SW_SHOWNORMAL);
+  return S_OK;
+}
+void About() {
+  TASKDIALOGCONFIG dialog{};
+  dialog.cbSize = sizeof(dialog);
+  dialog.hwndParent = g_window;
+  dialog.hInstance = GetModuleHandleW(nullptr);
+  dialog.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+  dialog.dwCommonButtons = TDCBF_OK_BUTTON;
+  dialog.pszWindowTitle = L"About Corum III";
+  dialog.pszMainIcon = MAKEINTRESOURCEW(1);
+  dialog.pszMainInstruction = kName;
+  dialog.pszContent = L"The 1999 game as a native program, rebuilt by static recompilation.\n\n"
+                      L"<a href=\"https://github.com/avalon-biskup/corum3-recomp\">github.com/avalon-biskup/corum3-recomp</a>\n\n"
+                      L"A fan project. Corum III is © 1999 Hicom Entertainment.";
+  dialog.pfCallback = OpenLink;
+  TaskDialogIndirect(&dialog, nullptr, nullptr, nullptr);
+}
+
 void SavePicture() {  // CORUM_LAUNCHER_PICTURE, for tests
   KillTimer(g_window, 1);
   RECT r;
@@ -411,6 +432,8 @@ LRESULT CALLBACK Procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
         Play();
       } else if (LOWORD(w) == kImport) {
         StartImport(Choose());
+      } else if (LOWORD(w) == kAbout) {
+        About();
       }
       return 0;
     case WM_DROPFILES: {
@@ -508,6 +531,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     SetWindowTheme(o.combo, L"DarkMode_CFD", nullptr);
     y[o.column] += 34;
   }
+  Add(L"BUTTON", L"About", BS_OWNERDRAW | WS_TABSTOP, 632, bottom - 48, 84, 26, kAbout, g_font);
   g_status = Add(L"STATIC", L"", 0, 24, bottom + 2, 400, 44, 0, g_font);
   g_import = Add(L"BUTTON", L"", BS_OWNERDRAW | WS_TABSTOP, 440, bottom, 150, 34, kImport, g_font);
   g_play = Add(L"BUTTON", L"Play", BS_OWNERDRAW | WS_TABSTOP, 602, bottom, 114, 34, kPlay, g_font);
