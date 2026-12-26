@@ -53,22 +53,7 @@ see further on the sides. Characters and scenery keep their size and shape.
   <img src="docs/street-after.jpg" alt="Street, after: 16:9" width="56%">
 </p>
 
-**The town square:** buildings, benches and trees on both sides
-
-<p align="center">
-  <img src="docs/square-before.jpg" alt="Town square, before: 4:3" width="42%">
-  <img src="docs/square-after.jpg" alt="Town square, after: 16:9" width="56%">
-</p>
-
-**Menus:** centred, while your health and items stay in the corner
-
-<p align="center">
-  <img src="docs/items-before.jpg" alt="Item menu, before: 4:3" width="42%">
-  <img src="docs/items-after.jpg" alt="Item menu, after: 16:9" width="56%">
-</p>
-
-<p align="center"><sub>Before: 640x480. After: 848x480. Both come from this version, enlarged twice; villagers walk about, so they may have moved.
-Click a picture to see it full size. Movies and single-screen scenes stay in 4:3, between black bars.</sub></p>
+<p align="center"><sub>Movies and single-screen scenes stay in 4:3, between black bars.</sub></p>
 
 ## 🇬🇧 In English
 
