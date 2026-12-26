@@ -1,0 +1,125 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Corum III Recomp",
+  "repo": "avalon-biskup/corum3-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your extracted Corum III folder, the one with Corum3.exe, Data and Music. It has to be the \"Full-rip With an English Translation\" version.",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "Corum3.exe" }
+    }
+  ],
+  "start": {
+    "program": ["Corum III.exe", "Corum III.app", "Corum-III-Linux-x86_64.AppImage"],
+    "args": ["--play", "--game={input:game}"],
+    "opens": "game"
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/userdata/settings.txt" }],
+      "new": { "width": "640", "window": "960", "fullscreen": "0", "stretch": "0", "smooth": "0", "whole": "0", "vsync": "0" }
+    }
+  ],
+  "settings": [
+    {
+      "id": "aspect",
+      "label": "Aspect Ratio",
+      "help": "Wider shapes show more of the map. Nothing is stretched.",
+      "choices": [
+        { "label": "4:3", "set": { "width": "640" } },
+        { "label": "16:10", "set": { "width": "768" } },
+        { "label": "16:9", "set": { "width": "848" } }
+      ],
+      "defaults": { "width": "640" }
+    },
+    {
+      "id": "mode",
+      "label": "Mode",
+      "help": "Alt+Enter also switches while you play.",
+      "choices": [
+        { "label": "Window", "set": { "fullscreen": "0" } },
+        { "label": "Full screen", "set": { "fullscreen": "1" } }
+      ],
+      "defaults": { "fullscreen": "0" }
+    },
+    {
+      "id": "window",
+      "label": "Window Height",
+      "help": "The game draws 480 lines. The width follows the aspect ratio.",
+      "choices": [
+        { "label": "Automatic", "set": { "window": "0" } },
+        { "label": "480", "set": { "window": "480" } },
+        { "label": "720", "set": { "window": "720" } },
+        { "label": "960", "set": { "window": "960" } },
+        { "label": "1200", "set": { "window": "1200" } },
+        { "label": "1440", "set": { "window": "1440" } }
+      ],
+      "defaults": { "window": "0" },
+      "when": { "fullscreen": "0" }
+    },
+    {
+      "id": "stretch",
+      "label": "Other Screen Shapes",
+      "help": "What to do when the screen has another shape than the picture.",
+      "choices": [
+        { "label": "Black bars", "set": { "stretch": "0" } },
+        { "label": "Stretch", "set": { "stretch": "1" } }
+      ],
+      "defaults": { "stretch": "0" }
+    },
+    {
+      "id": "pixels",
+      "label": "Pixels",
+      "help": "Sharp keeps hard edges. Smooth blends them.",
+      "choices": [
+        { "label": "Sharp", "set": { "smooth": "0" } },
+        { "label": "Smooth", "set": { "smooth": "1" } }
+      ],
+      "defaults": { "smooth": "0" }
+    },
+    {
+      "id": "whole",
+      "label": "Whole-Number Scaling",
+      "help": "Makes every pixel the same size. The picture may be smaller.",
+      "choices": [
+        { "label": "Off", "set": { "whole": "0" } },
+        { "label": "On", "set": { "whole": "1" } }
+      ],
+      "defaults": { "whole": "0" },
+      "when": { "stretch": "0" }
+    },
+    {
+      "id": "vsync",
+      "label": "VSync",
+      "help": "Keeps the picture from tearing.",
+      "choices": [
+        { "label": "Off", "set": { "vsync": "0" } },
+        { "label": "On", "set": { "vsync": "1" } }
+      ],
+      "defaults": { "vsync": "0" }
+    }
+  ],
+  "saves": ["{data}/userdata/save", "{data}/userdata/Corum3.ini"],
+  "folders": {
+    "saves": [{ "path": "{data}/userdata" }],
+    "logs": [{ "path": "{data}" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
+    { "id": "log", "label": "Open Log Folder", "open": "logs" }
+  ],
+  "exit_codes": {
+    "20": "It couldn't find the game files. Pick the folder with Corum3.exe, Data and Music on the game's page.",
+    "21": "This is another version of Corum III. It needs the English one, \"Full-rip With an English Translation\"."
+  },
+  "system": {
+    "windows": { "version": "10", "minimum": { "os": "Windows 10 or 11, 64-bit" } },
+    "macos": { "version": "11", "minimum": { "os": "macOS 11 or newer", "cpu": "Apple silicon" } },
+    "linux": { "glibc": "2.35", "minimum": { "os": "Ubuntu 26.04, 64-bit (Intel or AMD)" } }
+  }
+}
