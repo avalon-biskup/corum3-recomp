@@ -17,4 +17,6 @@ B = retour, Start = menu.
 Alt+Entree : plein ecran.
 Si rien ne s'ouvre, dans un terminal : ./Corum_III-x86_64.AppImage --appimage-extract-and-run
 
+Ce programme : licence GPL v3, code sur github.com/avalon-biskup/corum3-recomp.
+Le jeu n'en fait pas partie.
 FFmpeg (licence LGPL) : ffmpeg.org - SDL2, SDL3 : libsdl.org - Dear ImGui (MIT)

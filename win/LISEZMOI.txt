@@ -18,4 +18,6 @@ B = retour, Start = menu.
 Alt+Entree : plein ecran.
 En cas de probleme, envoyez le fichier corum3.log cree ici.
 
-FFmpeg (licence LGPL, voir LICENSE.txt) : ffmpeg.org - SDL2 : libsdl.org
+Ce programme : licence GPL v3 (LICENSE.txt), code sur
+github.com/avalon-biskup/corum3-recomp. Le jeu n'en fait pas partie.
+FFmpeg (licence LGPL) : ffmpeg.org - SDL2 : libsdl.org (voir *-LICENSE.txt)

@@ -10,6 +10,7 @@ strip "$D"/app/usr/lib/*
 for l in "$D"/app/usr/lib/*; do patchelf --set-rpath '$ORIGIN' "$l"; done
 patchelf --set-rpath '$ORIGIN/../lib' "$D/app/usr/bin/corum3"
 cp /opt/dep/*-LICENSE.txt "$D/app/usr/share/licenses/"
+cp LICENSE "$D/app/usr/share/licenses/Corum-III-Recomp-LICENSE.txt"
 cp linux/corum3.desktop linux/corum3.png linux/icon.bmp "$D/app/"
 cp recomplauncher.json "$D/app/"
 ln -s corum3.png "$D/app/.DirIcon"

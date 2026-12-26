@@ -12,6 +12,7 @@ Play *Corum III: Chaotic Magic* on a modern Mac, Windows or Linux PC. No emulato
 ![Linux](https://img.shields.io/badge/Linux-Ubuntu%2026.04%20·%20x86--64-e95420?style=flat-square&logo=ubuntu&logoColor=white)
 ![Widescreen](https://img.shields.io/badge/widescreen-16%3A9%20and%2016%3A10-2ea043?style=flat-square)
 ![English](https://img.shields.io/badge/text-English-8957e5?style=flat-square)
+[![GPL v3](https://img.shields.io/badge/licence-GPL%20v3-bd0000?style=flat-square)](LICENSE)
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
@@ -168,6 +169,14 @@ The details, tests and inner workings are in [docs/BUILDING.md](docs/BUILDING.md
 The English translation is the work of others too, and comes with the game files.
 
 **Made for this project:** the translator, the runtime, widescreen, the launchers and the packaging for the three systems.
+
+## 📄 Licence
+
+The code made for this project is under the [GNU General Public License, version 3](LICENSE): you may use, change and share it,
+as long as what you share stays under the same licence, with its source.
+
+It doesn't cover what belongs to others: the game, its translated code and its artwork, including the header picture and the icon,
+and the libraries above, which keep their own licences.
 
 ---
 

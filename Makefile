@@ -44,6 +44,7 @@ app: build/corum3 build/Launcher build/icon.icns
 	mkdir -p "$(APP)/Contents/Frameworks"
 	cp mac/lib/*.dylib "$(APP)/Contents/Frameworks/"
 	cp mac/*-LICENSE.txt "$(APP)/Contents/Resources/"
+	cp LICENSE "$(APP)/Contents/Resources/LICENSE.txt"
 	codesign --force --sign - "$(APP)/Contents/Frameworks/"*.dylib "$(APP)/Contents/MacOS/corum3"
 	codesign --force --sign - "$(APP)"
 	touch "$(APP)"
@@ -86,7 +87,8 @@ windows: build/win/corum3w.exe build/win/launcher.exe
 	cp build/win/corum3w.exe "$(WDIR)/corum3.exe"
 	cp build/win/launcher.exe "$(WDIR)/Corum III.exe"
 	cp assets/header.jpg "$(WDIR)/"
-	cp recomplauncher.json $(WDLL) win/LISEZMOI.txt win/ffmpeg/LICENSE.txt "$(WDIR)/"
+	cp recomplauncher.json $(WDLL) win/LISEZMOI.txt mac/SDL2-LICENSE.txt mac/FFmpeg-LICENSE.txt "$(WDIR)/"
+	cp LICENSE "$(WDIR)/LICENSE.txt"
 	mkdir -p "$(GAMES)/RECOMP_WINDOWS"
 	cd build/win && zip -qrX -FS "$(WZIP)" "Corum III for Windows"
 
