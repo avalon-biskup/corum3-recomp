@@ -13,6 +13,8 @@ Play *Corum III: Chaotic Magic* on a modern Mac, Windows or Linux PC. No emulato
 ![Widescreen](https://img.shields.io/badge/widescreen-16%3A9%20and%2016%3A10-2ea043?style=flat-square)
 ![English](https://img.shields.io/badge/text-English-8957e5?style=flat-square)
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 [**Download**](../../releases/latest) · [Before and after](#-before-and-after) · [In English](#-in-english) · [The launcher](#%EF%B8%8F-the-launcher) · [Get started](#-get-started) · [How it works](#-how-it-works) · [Build it](#-build-it-yourself) · [Credits](#-built-on-the-work-of-others)
 
 </div>
@@ -113,6 +115,8 @@ In the `userdata` folder, next to the imported game and the `corum3.log` file:
 | macOS | `~/Library/Application Support/Corum III` |
 | Windows | the program's own folder |
 | Linux | `~/.local/share/Corum III` |
+
+With [RecompLauncher](https://recomplauncher.com), all of it is in `recompdata`, inside the game's folder there.
 
 The English release comes with a saved game in the first slot. It isn't yours: you can save over it.
 
