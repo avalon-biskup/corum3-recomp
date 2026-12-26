@@ -86,7 +86,7 @@ windows: build/win/corum3w.exe build/win/launcher.exe
 	cp build/win/corum3w.exe "$(WDIR)/corum3.exe"
 	cp build/win/launcher.exe "$(WDIR)/Corum III.exe"
 	cp assets/header.jpg "$(WDIR)/"
-	cp $(WDLL) win/LISEZMOI.txt win/ffmpeg/LICENSE.txt "$(WDIR)/"
+	cp recomplauncher.json $(WDLL) win/LISEZMOI.txt win/ffmpeg/LICENSE.txt "$(WDIR)/"
 	mkdir -p "$(GAMES)/RECOMP_WINDOWS"
 	cd build/win && zip -qrX -FS "$(WZIP)" "Corum III for Windows"
 
@@ -112,4 +112,15 @@ build/linux/launcher: launcher/linux/launcher.cpp
 	g++ -std=c++20 -O2 -Wall -s -static-libstdc++ -static-libgcc -I/opt/launcher -I/opt/launcher/include -I/opt/launcher/imgui -o $@ $< /opt/launcher/imgui/*.cpp $$(PKG_CONFIG_PATH=/opt/launcher/lib/pkgconfig pkg-config --static --libs sdl3)
 linux-inside: build/linux/corum3 build/linux/launcher
 	sh linux/package.sh build/linux/corum3 build/linux/launcher build/linux/Corum_III-x86_64.AppImage
-.PHONY: linux linux-image linux-inside
+
+# The three downloads of a GitHub release, in build/release, from the finished builds. Each one holds recomplauncher.json.
+REL     = $(CURDIR)/build/release
+release:
+	rm -rf build/release; mkdir -p build/release/mac
+	ditto --norsrc --noextattr "$(APP)" "$(REL)/mac/Corum III.app"
+	cp recomplauncher.json build/release/mac/
+	ditto -c -k --norsrc --noextattr build/release/mac build/release/Corum-III-macOS-arm64.zip
+	cp "$(WZIP)" build/release/Corum-III-Windows-x64.zip
+	cp "$(LDIR)/Corum_III-x86_64.AppImage" build/release/Corum-III-Linux-x86_64.AppImage
+	rm -rf build/release/mac
+.PHONY: linux linux-image linux-inside release

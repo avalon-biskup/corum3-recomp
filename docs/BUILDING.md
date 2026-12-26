@@ -37,6 +37,9 @@ the first launch, copies them, edits the settings and starts the game. It accept
 Game copy, saves and log: `~/Library/Application Support/Corum III` (`$CORUM_DATA` overrides), `~/.local/share/Corum III`, or the program's folder on Windows.
 Settings are `key=number` lines in `userdata/settings.txt`, read by `read_settings` in `runtime/user.c`: `width` (640, 768, 848), `window` (height),
 `fullscreen`, `stretch`, `smooth`, `whole`, `vsync`. `RC_WIDE=640|768|848` overrides the width. `CORUM_LAUNCHER_IMPORT=folder` (Windows, Linux) imports at start, for tests.
+RecompLauncher: `recomplauncher.json` describes the game to it (setup, settings, saves), and each package holds a copy. It starts the launcher with
+`--play --game=folder`, which checks the game and starts it without the window, or stops with exit code 20 (no game files) or 21 (another version).
+When `RECOMPLAUNCHER_DATA` is set, everything the game writes goes there. `make release` puts the three downloads in `build/release`.
 `patches.txt` lists the changes made to the game while translating, `runtime/wide.c` handles the camera, black bars and HUD.
 
 Windows: `make windows` cross-compiles and writes `$GAMES/RECOMP_WINDOWS/Corum III for Windows.zip` (needs Homebrew `mingw-w64`; Windows SDL2 and FFmpeg files are in `win/`).

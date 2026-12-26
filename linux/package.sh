@@ -11,6 +11,7 @@ for l in "$D"/app/usr/lib/*; do patchelf --set-rpath '$ORIGIN' "$l"; done
 patchelf --set-rpath '$ORIGIN/../lib' "$D/app/usr/bin/corum3"
 cp /opt/dep/*-LICENSE.txt "$D/app/usr/share/licenses/"
 cp linux/corum3.desktop linux/corum3.png linux/icon.bmp "$D/app/"
+cp recomplauncher.json "$D/app/"
 ln -s corum3.png "$D/app/.DirIcon"
 cp "$2" "$D/app/AppRun"
 cp assets/header.jpg /opt/launcher/Roboto-Medium.ttf "$D/app/usr/share/corum3/"
