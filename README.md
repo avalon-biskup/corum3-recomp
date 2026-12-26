@@ -13,7 +13,7 @@ Play *Corum III: Chaotic Magic* on a modern Mac, Windows or Linux PC. No emulato
 ![Widescreen](https://img.shields.io/badge/widescreen-16%3A9%20and%2016%3A10-2ea043?style=flat-square)
 ![English](https://img.shields.io/badge/text-English-8957e5?style=flat-square)
 
-[Before and after](#-before-and-after) · [In English](#-in-english) · [The launcher](#%EF%B8%8F-the-launcher) · [Get started](#-get-started) · [How it works](#-how-it-works) · [Build it](#-build-it-yourself) · [Credits](#-built-on-the-work-of-others)
+[**Download**](../../releases/latest) · [Before and after](#-before-and-after) · [In English](#-in-english) · [The launcher](#%EF%B8%8F-the-launcher) · [Get started](#-get-started) · [How it works](#-how-it-works) · [Build it](#-build-it-yourself) · [Credits](#-built-on-the-work-of-others)
 
 </div>
 
@@ -101,8 +101,8 @@ read from the first scene.
 ## 🚀 Get started
 
 1. **Get the game.** Find "Full-rip With an English Translation" and extract the archive. This project contains no game files.
-2. **Open Corum III.**
-   - **macOS:** open `Corum III.app`. If the Mac blocks it, allow it in System Settings > Privacy & Security.
+2. **[Download Corum III Recomp](../../releases/latest)** for your system, and open it.
+   - **macOS:** extract the zip and open `Corum III.app`. If the Mac blocks it, allow it in System Settings > Privacy & Security.
    - **Windows:** extract the zip and open `Corum III.exe`. If Windows warns you, choose *More info*, then *Run anyway*.
    - **Linux:** make the AppImage executable, then open it.
 3. **Import the game.** Click **Import game files…** and choose the game's folder, the one with `Corum3.exe`, `Data` and `Music`.
