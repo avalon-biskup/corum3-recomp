@@ -14,8 +14,6 @@ Play *Corum III: Chaotic Magic* on a modern Mac, Windows or Linux PC. No emulato
 ![English](https://img.shields.io/badge/text-English-8957e5?style=flat-square)
 [![GPL v3](https://img.shields.io/badge/licence-GPL%20v3-bd0000?style=flat-square)](LICENSE)
 
-<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
-
 [**Download**](../../releases/latest) · [Before and after](#-before-and-after) · [In English](#-in-english) · [The launcher](#%EF%B8%8F-the-launcher) · [Get started](#-get-started) · [How it works](#-how-it-works) · [Build it](#-build-it-yourself) · [Credits](#-built-on-the-work-of-others)
 
 </div>
