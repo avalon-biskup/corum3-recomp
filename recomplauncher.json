@@ -22,7 +22,7 @@
       "id": "main",
       "format": "ini",
       "file": [{ "path": "{data}/userdata/settings.txt" }],
-      "new": { "width": "640", "window": "960", "fullscreen": "0", "stretch": "0", "smooth": "0", "whole": "0", "vsync": "0" }
+      "new": { "width": "640", "window": "960", "fullscreen": "0", "stretch": "0", "smooth": "0", "whole": "0", "vsync": "0", "controller": "0" }
     }
   ],
   "settings": [
@@ -102,6 +102,16 @@
         { "label": "On", "set": { "vsync": "1" } }
       ],
       "defaults": { "vsync": "0" }
+    },
+    {
+      "id": "controller",
+      "label": "Controller",
+      "help": "Automatic uses any connected controller.",
+      "choices": [
+        { "label": "Automatic", "set": { "controller": "0" } },
+        { "label": "Off", "set": { "controller": "-1" } }
+      ],
+      "defaults": { "controller": "0" }
     }
   ],
   "saves": ["{data}/userdata/save", "{data}/userdata/Corum3.ini"],
