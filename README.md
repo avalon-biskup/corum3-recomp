@@ -33,6 +33,7 @@ Play *Corum III: Chaotic Magic* on a modern Mac, Windows or Linux PC. No emulato
 | 🇬🇧 **English text** | Made for the English version of the game: story, menus and items |
 | ⚡ **A native program** | The game's own code, translated to C and compiled for your computer |
 | 🎵 **Music without the CD** | The 36 tracks of the music disc play from files |
+| 🎮 **Controllers** | Play with an Xbox, PlayStation, Switch or similar controller, plugged in at any time |
 | 🗂️ **A simple launcher** | Asks for your game files once, checks them, then remembers your settings |
 | 🍎🪟🐧 **macOS, Windows and Linux** | Nothing else to install |
 
@@ -84,6 +85,7 @@ read from the first scene.
 | **Pixels** | Sharp or smooth |
 | **Whole-number scaling** | Every pixel the same size |
 | **VSync** | Keeps the picture from tearing |
+| **Controller** | Automatic (any controller), off, or one of those connected |
 
 ## 🚀 Get started
 
@@ -96,13 +98,17 @@ read from the first scene.
    It is copied once, and the original is never changed.
 4. **Click Play.**
 
-| Key | Action |
-|---|---|
-| Arrows | Move |
-| X | Attack |
-| Return | Confirm |
-| Escape | Menu |
-| Z, C, S, V | Other actions |
+| Keyboard | Controller | Action |
+|---|---|---|
+| Arrows | Left stick or D-pad | Move |
+| X | A | Attack, talk, confirm |
+| Z | B | Go back in menus |
+| Escape | Start | Menu |
+| C, S | X, Y | Other actions |
+| 1 to 5 | LB, RB, LT, RT, right stick click | Use a quick item |
+| D | Back | Show or hide the status display |
+
+Buttons are named as on an Xbox controller. On PlayStation, A, B, X and Y are Cross, Circle, Square and Triangle.
 
 <details>
 <summary><b>Where are my saves?</b></summary>
