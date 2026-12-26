@@ -9,7 +9,8 @@ final class Game: ObservableObject {
     @Published var error: String?
     @Published var settings: Settings { didSet { if settings != oldValue { saveSettings() } } }
 
-    static let dataFolder = ProcessInfo.processInfo.environment["CORUM_DATA"].map { URL(fileURLWithPath: $0) }     // for tests
+    // CORUM_DATA is for tests; RecompLauncher keeps everything the game writes in RECOMPLAUNCHER_DATA.
+    static let dataFolder = ["CORUM_DATA", "RECOMPLAUNCHER_DATA"].lazy.compactMap { ProcessInfo.processInfo.environment[$0] }.first { !$0.isEmpty }.map { URL(fileURLWithPath: $0) }
         ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(GameInfo.name)
     static let imported = dataFolder.appendingPathComponent("CORUM3")
     static let saves = dataFolder.appendingPathComponent("userdata")
@@ -81,6 +82,26 @@ final class Game: ObservableObject {
         } catch {
             self.error = "Couldn’t start the game: \(error.localizedDescription)"
         }
+    }
+
+    /// --play [--game=folder]: becomes the game at once, without the window. Exit codes 20 and 21 are explained in recomplauncher.json.
+    static func playNow(_ arguments: [String]) -> Never {
+        let given = arguments.first { $0.hasPrefix("--game=") }.map { URL(fileURLWithPath: String($0.dropFirst(7))) }
+        try? FileManager.default.createDirectory(at: saves, withIntermediateDirectories: true)
+        freopen(log.path, "w", stderr)
+        setvbuf(stderr, nil, _IONBF, 0)
+        func stop(_ code: Int32, _ why: String) -> Never { fputs(why + "\n", stderr); exit(code) }
+        guard let game = (given.map(Importer.find) ?? imported)?.resolvingSymlinksInPath(), Importer.item("Data", in: game) != nil else { stop(20, "The game files were not found.") }
+        switch Importer.check(game) {
+        case .missing: stop(20, "Corum3.exe was not found.")
+        case .unsupported: stop(21, "This is another version of the game.")
+        case .ready: break
+        }
+        setenv("CORUM_USER", saves.path, 1)
+        let program = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("corum3").path
+        var words = [strdup(program), strdup(game.path), nil]
+        execv(program, &words)
+        stop(1, "Couldn’t start the game: \(String(cString: strerror(errno)))")
     }
 
     private func gameEnded(crashed: Bool) {

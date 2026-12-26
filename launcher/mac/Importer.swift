@@ -53,6 +53,7 @@ enum Importer {
             if fm.fileExists(atPath: target.path) { _ = try fm.replaceItemAt(target, withItemAt: staging) }
             else { try fm.moveItem(at: staging, to: target) }
         }
+        if ProcessInfo.processInfo.environment["RECOMPLAUNCHER"] != nil { return }     // it carries saves over itself
         try bringSaves(to: saves, from: [appFolder, link.deletingLastPathComponent(), game.deletingLastPathComponent()])
     }
 

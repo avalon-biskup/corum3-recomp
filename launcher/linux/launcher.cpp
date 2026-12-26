@@ -1,5 +1,6 @@
 // The launcher on Linux: the After Burner Climax launcher's design with this game's options (see launcher/mac),
-// import of the player's own game files, and Play. It is the AppImage's AppRun. With arguments (--play for none), the game starts at once.
+// import of the player's own game files, and Play. It is the AppImage's AppRun. With arguments (--play for none), the game starts at once;
+// RecompLauncher uses --play --game=folder (recomplauncher.json).
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <fcntl.h>
@@ -244,7 +245,7 @@ string Import(const fs::path& source) {
     }
     fs::remove_all(old, ignored);
   }
-  BringSaves({g_beside, game.parent_path()});
+  if (!std::getenv("RECOMPLAUNCHER")) BringSaves({g_beside, game.parent_path()});  // it carries saves over itself
   return {};
 }
 
@@ -466,15 +467,40 @@ void SavePicture(const char* path) {  // CORUM_LAUNCHER_PICTURE, for tests
   }
 }
 
+// --game=folder: becomes the game at once, with its messages in corum3.log. Exit codes 20 and 21 are explained in recomplauncher.json.
+int PlayNow(const fs::path& given) {
+  std::error_code ec;
+  fs::create_directories(g_saves, ec);
+  if (std::freopen((g_data / "corum3.log").c_str(), "w", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
+  const fs::path game = Find(given);
+  if (game.empty() || !fs::exists(game / "Corum3.exe", ec) || Item(game, "data").empty()) {  // the program looks for this exact name
+    std::fputs("The game files were not found.\n", stderr);
+    return 20;
+  }
+  if (!Ready(game)) {
+    std::fputs("This is another version of the game.\n", stderr);
+    return 21;
+  }
+  const string program = (g_app / "usr/bin/corum3").string();
+  execl(program.c_str(), program.c_str(), game.c_str(), nullptr);
+  std::perror(program.c_str());
+  return 1;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   g_app = fs::read_symlink("/proc/self/exe").parent_path();
   g_data = UserFolder("XDG_DATA_HOME", ".local/share") / kName;
+  const char* given = std::getenv("RECOMPLAUNCHER_DATA");
+  if (given && *given) g_data = given;  // everything the game writes goes there
   g_game = g_data / "CORUM3";
   g_saves = g_data / "userdata";
   if (const char* image = std::getenv("APPIMAGE")) g_beside = fs::path(image).parent_path();
-  setenv("CORUM_USER", g_saves.c_str(), 0);
+  setenv("CORUM_USER", g_saves.c_str(), given && *given);
+  for (int i = 1; i < argc; ++i) {
+    if (!std::strncmp(argv[i], "--game=", 7)) return PlayNow(argv[i] + 7);
+  }
   if (argc > 1) {
     const string game = (g_app / "usr/bin/corum3").string(), folder = g_game.string();
     const char* what = std::strcmp(argv[1], "--play") ? argv[1] : folder.c_str();

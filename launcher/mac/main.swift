@@ -54,6 +54,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
 }
 
+if CommandLine.arguments.contains("--play") { Game.playNow(CommandLine.arguments) }
+
 let app = NSApplication.shared
 let delegate = Delegate()
 app.delegate = delegate

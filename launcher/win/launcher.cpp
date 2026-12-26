@@ -34,8 +34,12 @@ const wchar_t kName[] = L"Corum III";
 const char kExeSha1[] = "36bdaf2d8487d2978ae034d46fc80038bdd57da1";  // the Corum3.exe the program was translated from
 constexpr COLORREF kAccent = RGB(204, 102, 20), kBackground = RGB(15, 15, 15);
 constexpr int kHeaderFade = 90;
-// Everything stays in the program's own folder.
-const fs::path g_data = Root(), g_beside, g_game = g_data / L"CORUM3", g_saves = g_data / L"userdata";
+// Everything stays in the program's own folder, or in the one RecompLauncher gives.
+fs::path DataFolder() {
+  const wchar_t* given = _wgetenv(L"RECOMPLAUNCHER_DATA");
+  return given && *given ? fs::path(given) : Root();
+}
+const fs::path g_app = Root(), g_data = DataFolder(), g_beside, g_game = g_data / L"CORUM3", g_saves = g_data / L"userdata";
 
 // ------------------------------------------------------------------ settings
 // userdata/settings.txt, "key=number" lines read by read_settings in runtime/user.c.
@@ -140,14 +144,31 @@ string Sha1(const fs::path& path) {
   if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
   return text;
 }
-// Runs the game to its end. Returns its exit code, or -1.
-long Run() {
-  const fs::path program = g_data / L"corum3.exe";
+// Runs the game to its end. Returns its exit code, or -1. Without a folder, the game uses the CORUM3 next to it.
+long Run(const fs::path& game = {}) {
+  const fs::path program = g_app / L"corum3.exe";
   wstring line = L"\"" + program.wstring() + L"\"";
   STARTUPINFOW start{};
   start.cb = sizeof(start);
+  HANDLE log = INVALID_HANDLE_VALUE;
+  if (!game.empty()) {
+    wstring folder = fs::absolute(game).wstring();
+    if (folder.back() == L'\\') folder += L'.';  // a backslash would escape the closing quote
+    line += L" \"" + folder + L"\"";
+    std::error_code ec;
+    fs::create_directories(g_saves, ec);
+    SetEnvironmentVariableW(L"CORUM_USER", g_saves.c_str());
+    SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
+    log = CreateFileW((g_data / L"corum3.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (log != INVALID_HANDLE_VALUE) {
+      start.dwFlags |= STARTF_USESTDHANDLES;
+      start.hStdOutput = start.hStdError = log;
+    }
+  }
   PROCESS_INFORMATION process{};
-  if (!CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, g_data.c_str(), &start, &process)) return -1;
+  const BOOL started = CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, log != INVALID_HANDLE_VALUE, 0, nullptr, g_app.c_str(), &start, &process);
+  if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
+  if (!started) return -1;
   AllowSetForegroundWindow(process.dwProcessId);
   WaitForSingleObject(process.hProcess, INFINITE);
   DWORD code = 1;
@@ -251,7 +272,7 @@ wstring Import(const fs::path& source) {
     }
     fs::remove_all(old, ignored);
   }
-  BringSaves({g_beside, game.parent_path()});
+  if (!_wgetenv(L"RECOMPLAUNCHER")) BringSaves({g_beside, game.parent_path()});  // it carries saves over itself
   return {};
 }
 
@@ -324,7 +345,7 @@ void Play() {
   Save();
   ShowWindow(g_window, SW_HIDE);
   std::thread([] {
-    PostMessageW(g_window, kGameEnded, WPARAM(Run()), 0);
+    PostMessageW(g_window, kGameEnded, WPARAM(Run(g_data == g_app ? fs::path() : g_game)), 0);
   }).detach();
 }
 
@@ -478,9 +499,26 @@ HWND Add(const wchar_t* kind, const wchar_t* text, DWORD style, int x, int y, in
   return control;
 }
 
+// --play [--game=folder]: starts the game at once, without the window. Exit codes 20 and 21 are explained in recomplauncher.json.
+int PlayNow(const wstring& given) {
+  const fs::path game = Find(given.empty() ? g_game : fs::path(given));
+  if (game.empty() || Item(game, "data").empty()) return 20;
+  if (!Ready(game)) return 21;
+  return int(Run(game));
+}
+
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+  bool play = false;
+  wstring given;
+  for (int i = 1; i < __argc; ++i) {
+    const wstring word = __wargv[i];
+    if (word == L"--play") play = true;
+    if (word.starts_with(L"--game=")) given = word.substr(7);
+  }
+  if (play) return PlayNow(given);
+
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES};
   InitCommonControlsEx(&controls);
@@ -494,7 +532,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   g_back = CreateSolidBrush(kBackground);
   g_font = CreateFontW(-S(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
   g_bold = CreateFontW(-S(17), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-  g_header = Gdiplus::Image::FromFile((g_data / L"header.jpg").c_str());
+  g_header = Gdiplus::Image::FromFile((g_app / L"header.jpg").c_str());
 
   WNDCLASSEXW type{sizeof(type)};
   type.lpfnWndProc = Procedure;
