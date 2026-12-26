@@ -1,10 +1,17 @@
 CORUM III - version Windows (Windows 10 ou 11, 64 bits)
 
-1. Copiez le dossier CORUM3 (le jeu) dans ce dossier, a cote de "Corum III.exe".
-2. Pour reprendre vos sauvegardes du Mac, copiez aussi le dossier userdata ici.
-3. Lancez "Corum III.exe". Si Windows affiche un avertissement :
-   "Informations complementaires", puis "Executer quand meme".
+1. Procurez-vous le jeu : la version "Full-rip With an English Translation"
+   (en anglais). Les autres versions, coreennes par exemple, ne marchent pas.
+   Decompressez l'archive.
+2. Decompressez aussi ce programme dans un dossier, puis lancez "Corum III.exe".
+   Si Windows affiche un avertissement : "Informations complementaires", puis
+   "Executer quand meme".
+3. Au premier lancement, cliquez sur "Import game files..." et choisissez le
+   dossier du jeu (celui qui contient Corum3.exe, Data et Music). Il est copie
+   ici, dans CORUM3 ; ensuite l'original ne sert plus.
+4. Cliquez sur "Play".
 
+Vos sauvegardes sont dans le dossier userdata, cree ici.
 Touches : fleches = se deplacer, X = attaquer, Echap = menu, Entree = valider.
 Alt+Entree : plein ecran.
 En cas de probleme, envoyez le fichier corum3.log cree ici.

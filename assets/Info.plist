@@ -4,7 +4,7 @@
 <key>CFBundleName</key><string>Corum III</string>
 <key>CFBundleDisplayName</key><string>Corum III</string>
 <key>CFBundleIdentifier</key><string>local.corum3.recomp</string>
-<key>CFBundleExecutable</key><string>corum3</string>
+<key>CFBundleExecutable</key><string>Launcher</string>
 <key>CFBundleIconFile</key><string>icon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>

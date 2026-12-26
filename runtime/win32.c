@@ -157,7 +157,7 @@ API(GetModuleFileNameA) { U strcpy(STR(a[1]), "C:\\CORUM3\\Corum3.exe"); return 
 API(GetStdHandle) { U return a[0] == -10u ? 0x100 : a[0] == -11u ? 0x104 : 0x108; }
 API(GetFileType) { U return (a[0] >> 4) == 0x10 ? 2 : 1; }
 API(GetLastError) { U return g_err; }
-API(ExitProcess) { U fprintf(stderr, "game exited with code %d\n", (s32)a[0]); exit((int)a[0]); }
+API(ExitProcess) { U fprintf(stderr, "game exited with code %d\n", (s32)a[0]); exit(0); }   /* always 1, so the launcher would take it for a crash */
 API(GetEnvironmentStrings) { U static u32 p; if (!p) p = heap_alloc(16, 1); return p; }
 API(GetEnvironmentStringsW) { U return 0; }
 u32 api_ok(CPU *c, u8 *m, const u32 *a) { U return 0; }

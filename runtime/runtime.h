@@ -34,7 +34,7 @@ u32 api_qi(CPU *c, u8 *m, const u32 *a);                                        
 /* ---- video / input */
 void sound_poll(void); void video_init(void); void video_flush(int force); void pump(void); void sleep_ms(u32 ms);
 void post_msg(u32 msg, u32 wp, u32 lp);
-int scr_w(void); void wide_set(int w); int launcher(int width); void app_error(const char *msg);
+int scr_w(void); void wide_set(int w); void app_error(const char *msg);
 const u8 *key_state(void);
 void video_present(const u8 *bits, int w, int h, int pitch, int bpp, const u32 *pal);
 /* ---- surfaces, for movie.c */

@@ -14,34 +14,39 @@ u64 now_us(void) { u64 r = real_us(); if (!base_real) base_real = base_game = r;
 u64 now_ms(void) { return now_us()/1000; }
 static void set_speed(double v) { u64 g = now_us(); base_real = real_us(); base_game = g; speed = v; }
 void sleep_ms(u32 ms) { if (ms > 100) ms = 100; if (ms) SDL_Delay((u32)(ms/speed)); }
-/* Picture width: RC_WIDE=640, 768 or 848 skips the launcher; otherwise ask, remembering the answer. */
-static void choose_width(void) {
-    const char *e = getenv("RC_WIDE"); char p[1100]; int w = 640;
-    if (e) w = atoi(e);
-    else {
-        snprintf(p, sizeof p, "%s/display.txt", g_user);
-        FILE *f = fopen(p, "r"); if (f) { if (fscanf(f, "%d", &w) != 1) w = 640; fclose(f); }
-        if (!(w = launcher(w))) exit(0);
-        if ((f = fopen(p, "w"))) { fprintf(f, "%d\n", w); fclose(f); }
-    }
-    wide_set(w == 768 || w == 848 ? w : 640);
+/* What the launcher chose: "key=number" lines in userdata/settings.txt.  width: the picture (640 = 4:3, 768 = 16:10, 848 = 16:9);
+   window: window height, 0 = fit the screen.  RC_WIDE overrides the width. */
+static struct { int width, window, fullscreen, stretch, smooth, whole, vsync; } set = {640, 0, 0, 0, 0, 0, 0};
+static void read_settings(void) {
+    static const struct { const char *key; int *v; } keys[] = {{"width", &set.width}, {"window", &set.window}, {"fullscreen", &set.fullscreen},
+        {"stretch", &set.stretch}, {"smooth", &set.smooth}, {"whole", &set.whole}, {"vsync", &set.vsync}};
+    char p[1100], l[100], k[32]; int v; snprintf(p, sizeof p, "%s/settings.txt", g_user); FILE *f = fopen(p, "r");
+    if (f) { while (fgets(l, sizeof l, f)) if (sscanf(l, "%31[a-z]=%d", k, &v) == 2) for (unsigned j = 0; j < sizeof keys/sizeof *keys; j++) if (!strcmp(k, keys[j].key)) *keys[j].v = v;
+        fclose(f); }
+    else { snprintf(p, sizeof p, "%s/display.txt", g_user); if ((f = fopen(p, "r"))) { if (fscanf(f, "%d", &v) == 1) set.width = v; fclose(f); } }   /* older versions */
+    const char *e = getenv("RC_WIDE"); if (e) set.width = atoi(e);
+    wide_set(set.width == 768 || set.width == 848 ? set.width : 640);
 }
+/* Black bars keep the picture's shape; "stretch" makes the game fill the window (4:3 screens stay centred in a wide one). */
+static void fit_picture(int w, int h) { if (set.stretch) SDL_RenderSetLogicalSize(ren, 0, 0); else SDL_RenderSetLogicalSize(ren, w, h); }
 void video_init(void) {
     SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO)) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); exit(1); }
-    choose_width();
+    read_settings();
     int s = 2; SDL_Rect u; if (!SDL_GetDisplayUsableBounds(0, &u) && ((int)rc_w*2 > u.w || 960 > u.h)) s = 1;
 #ifdef _WIN32
     if (s == 2 && u.h > 1900 && (int)rc_w*3 <= u.w) s = 3;        /* 4K screens: Windows counts real pixels */
 #endif
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-    win = SDL_CreateWindow("Corum III", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (int)rc_w*s, 480*s, SDL_WINDOW_RESIZABLE);
-    ren = SDL_CreateRenderer(win, -1, 0); if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
+    int ww = (int)rc_w*s, wh = 480*s;
+    if (set.window >= 480) { wh = set.window; if (u.h > 0 && wh > u.h) wh = u.h; ww = wh*(int)rc_w/480; if (u.w > 0 && ww > u.w) { ww = u.w; wh = ww*480/(int)rc_w; } }
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, set.smooth ? "linear" : "nearest");
+    win = SDL_CreateWindow("Corum III", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | (set.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+    ren = SDL_CreateRenderer(win, -1, set.vsync ? SDL_RENDERER_PRESENTVSYNC : 0); if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!win || !ren) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); exit(1); }
 #ifdef __linux__
     extern void window_icon(SDL_Window *w); window_icon(win);
 #endif
-    SDL_RenderSetLogicalSize(ren, (int)rc_w, 480);
+    SDL_RenderSetIntegerScale(ren, set.whole && !set.stretch); fit_picture((int)rc_w, 480);
 }
 /* Test aids: RC_SHOTS=dir saves a BMP every RC_SHOT_MS; RC_KEYS="3000:Return,3500:Down" presses keys; RC_QUIT_MS ends the run. */
 static u64 t0; static u8 fake[SDL_NUM_SCANCODES], keys[SDL_NUM_SCANCODES];
@@ -87,11 +92,14 @@ void video_present(const u8 *bits, int w, int h, int pitch, int bpp, const u32 *
     if (!tex || w != tw || h != th) {
         if (tex) SDL_DestroyTexture(tex);
         tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h); tw = w; th = h;
-        SDL_RenderSetLogicalSize(ren, w, h); free(frame); frame = malloc((size_t)(w*h*4)); }
+        fit_picture(w, h); free(frame); frame = malloc((size_t)(w*h*4)); }
     for (int y = 0; y < h; y++) { const u8 *s = bits + y*pitch; u32 *d = frame + y*w;
         if (bpp == 8) for (int x = 0; x < w; x++) d[x] = pal[s[x]];
         else for (int x = 0; x < w; x++) { u16 v; memcpy(&v, s + 2*x, 2); d[x] = 0xff000000u | (u32)(v >> 11)*255/31 << 16 | (u32)(v >> 5 & 63)*255/63 << 8 | (u32)(v & 31)*255/31; } }
-    SDL_UpdateTexture(tex, 0, frame, w*4); SDL_RenderClear(ren); SDL_RenderCopy(ren, tex, 0, 0); SDL_RenderPresent(ren);
+    SDL_UpdateTexture(tex, 0, frame, w*4); SDL_RenderClear(ren);
+    int ow = 0, oh = 0; SDL_Rect r, *to = 0;
+    if (set.stretch && !SDL_GetRendererOutputSize(ren, &ow, &oh)) { r.h = oh; r.w = h == 480 && w < (int)rc_w ? ow*w/(int)rc_w : ow; r.x = (ow - r.w)/2; r.y = 0; to = &r; }
+    SDL_RenderCopy(ren, tex, 0, to); SDL_RenderPresent(ren);
     test_hooks();
 }
 /* ---- messages */
