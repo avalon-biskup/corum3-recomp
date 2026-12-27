@@ -13,7 +13,7 @@ Le jeu importe, vos sauvegardes (userdata) et corum3.log sont dans
 ~/.local/share/Corum III
 Touches : fleches = se deplacer, X = attaquer, Echap = menu, Entree = valider.
 Manette (noms Xbox) : stick ou croix = se deplacer, A = attaquer et valider,
-B = retour, Start = menu.
+B = retour, Start = menu. Pour changer : "Buttons..." dans le lanceur.
 Alt+Entree : plein ecran.
 Si rien ne s'ouvre, dans un terminal : ./Corum_III-x86_64.AppImage --appimage-extract-and-run
 

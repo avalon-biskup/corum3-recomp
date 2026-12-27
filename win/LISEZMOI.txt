@@ -14,7 +14,7 @@ CORUM III - version Windows (Windows 10 ou 11, 64 bits)
 Vos sauvegardes sont dans le dossier userdata, cree ici.
 Touches : fleches = se deplacer, X = attaquer, Echap = menu, Entree = valider.
 Manette (noms Xbox) : stick ou croix = se deplacer, A = attaquer et valider,
-B = retour, Start = menu.
+B = retour, Start = menu. Pour changer : "Buttons..." dans le lanceur.
 Alt+Entree : plein ecran.
 En cas de probleme, envoyez le fichier corum3.log cree ici.
 

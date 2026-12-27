@@ -85,6 +85,7 @@ read from the first scene.
 | **Whole-number scaling** | Every pixel the same size |
 | **VSync** | Keeps the picture from tearing |
 | **Controller** | Automatic (any controller), off, or one of those connected |
+| **Buttons…** | Changes what each controller button does |
 
 ## 🚀 Get started
 
@@ -106,6 +107,8 @@ read from the first scene.
 | C, S | X, Y | Other actions |
 | 1 to 5 | LB, RB, LT, RT, right stick click | Use a quick item |
 | D | Back | Show or hide the status display |
+
+To change the controller buttons, choose **Buttons…** in the launcher, click an action and press its new button. The stick and the D-pad always move.
 
 Buttons are named as on an Xbox controller. On PlayStation, A, B, X and Y are Cross, Circle, Square and Triangle.
 
