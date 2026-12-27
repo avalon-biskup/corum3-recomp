@@ -124,8 +124,6 @@ In the `userdata` folder, next to the imported game and the `corum3.log` file:
 | Windows | the program's own folder |
 | Linux | `~/.local/share/Corum III` |
 
-With [RecompLauncher](https://recomplauncher.com), all of it is in `recompdata`, inside the game's folder there.
-
 The English release comes with a saved game in the first slot. It isn't yours: you can save over it.
 
 </details>
