@@ -16,8 +16,10 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -90,8 +92,69 @@ void ListControllers(const std::vector<Choice>& connected, int chosen) {
   }
 }
 std::vector<Choice> g_controllers;
+// What a controller button can do in the game: SDL2's button numbers, or 30 and 31 for the triggers. The left stick and the D-pad always move (runtime/pad.c).
+struct Action {
+  const char* key;
+  const wchar_t* label;
+  int standard, control;
+};
+Action g_actions[] = {
+    {"pad_act", L"Attack, talk, confirm", 0, 0},
+    {"pad_back", L"Go back", 1, 1},
+    {"pad_c", L"C key", 2, 2},
+    {"pad_s", L"S key", 3, 3},
+    {"pad_menu", L"Menu", 6, 6},
+    {"pad_status", L"Show or hide the status display", 4, 4},
+    {"pad_item1", L"Quick item 1", 9, 9},
+    {"pad_item2", L"Quick item 2", 10, 10},
+    {"pad_item3", L"Quick item 3", 30, 30},
+    {"pad_item4", L"Quick item 4", 31, 31},
+    {"pad_item5", L"Quick item 5", 8, 8},
+};
+constexpr int kActions = int(std::size(g_actions));
+int g_waiting = -1;  // the action that takes the next button pressed
+const wchar_t* ControlName(int control) {  // as on an Xbox controller
+  switch (control) {
+    case 0: return L"A";
+    case 1: return L"B";
+    case 2: return L"X";
+    case 3: return L"Y";
+    case 4: return L"Back";
+    case 6: return L"Start";
+    case 7: return L"Left stick click";
+    case 8: return L"Right stick click";
+    case 9: return L"LB";
+    case 10: return L"RB";
+    case 15: return L"Extra button";
+    case 16: return L"Paddle 1";
+    case 17: return L"Paddle 2";
+    case 18: return L"Paddle 3";
+    case 19: return L"Paddle 4";
+    case 20: return L"Touchpad";
+    case 30: return L"LT";
+    case 31: return L"RT";
+  }
+  return L"None";
+}
+// If another action has this button, the two trade places, so every action keeps one.
+void Assign(int control, int action) {
+  for (Action& a : g_actions) {
+    if (a.control != control) continue;
+    a.control = g_actions[action].control;
+    break;
+  }
+  g_actions[action].control = control;
+}
+// The controllers the game would use now.
+bool Usable(int controller) {
+  const int chosen = Value("controller");
+  return std::any_of(g_controllers.begin(), g_controllers.end(), [&](const Choice& c) { return (!controller || c.value == controller) && (!chosen || c.value == chosen); });
+}
 void Select(const string& key, int value) {
   if (key == "controller") return ListControllers(g_controllers, value);
+  for (Action& a : g_actions) {
+    if (key == a.key) a.control = value;
+  }
   for (Option& o : g_options) {
     for (int i = 0; key == o.key && i < int(o.choices.size()); ++i) {
       if (o.choices[size_t(i)].value == value) o.selected = i;
@@ -119,6 +182,7 @@ bool SaveSettings() {
   {
     std::ofstream file(temporary, std::ios::trunc);
     for (const Option& o : g_options) file << o.key << "=" << o.choices[size_t(o.selected)].value << "\n";
+    for (const Action& a : g_actions) file << a.key << "=" << a.control << "\n";
     if (!file.flush()) return false;
   }
   fs::rename(temporary, g_saves / "settings.txt", ec);
@@ -126,8 +190,9 @@ bool SaveSettings() {
 }
 
 // ------------------------------------------------------------------ window
-enum { kPlay = 100, kImport, kAbout, kFirstOption = 200 };
-constexpr UINT kDone = WM_APP + 1, kGameEnded = WM_APP + 2, kControllers = WM_APP + 3;
+enum { kPlay = 100, kImport, kAbout, kButtons, kDefaults, kFirstOption = 200, kFirstAction = 300 };
+constexpr UINT kDone = WM_APP + 1, kGameEnded = WM_APP + 2, kControllers = WM_APP + 3, kPress = WM_APP + 4;
+HWND g_buttons = nullptr, g_buttons_hint, g_action_buttons[kActions], g_defaults, g_done, g_open_buttons;  // the Buttons window
 HWND g_window, g_status, g_play, g_import;
 HFONT g_font, g_bold;
 HBRUSH g_back;
@@ -328,6 +393,7 @@ void Refresh() {
   SetWindowTextW(g_status, status);
   EnableWindow(Get("window").combo, !Value("fullscreen"));
   EnableWindow(Get("whole").combo, !Value("stretch"));
+  EnableWindow(g_open_buttons, Value("controller") != -1);
   InvalidateRect(g_status, nullptr, TRUE);
 }
 
@@ -356,6 +422,7 @@ void StartImport(const fs::path& source) {
 }
 
 // Asks the game program which controllers are connected, now and whenever that changes: "id name" lines, then an empty line.
+// Between Listen(true) and Listen(false) it also tells the buttons pressed: "! id control".
 HANDLE g_watch = nullptr, g_watch_input = nullptr;
 void WatchControllers() {
   SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
@@ -387,27 +454,37 @@ void WatchControllers() {
   CloseHandle(process.hThread);
   g_watch = process.hProcess;
   std::thread([output] {
-    string text;
+    string text;  // the current line
+    auto* list = new std::vector<Choice>;
     char buffer[1024];
     for (DWORD n = 0; ReadFile(output, buffer, sizeof(buffer), &n, nullptr) && n;) {
       for (DWORD i = 0; i < n; ++i) {
-        if (buffer[i] != '\r') text += buffer[i];
-        if (text != "\n" && !text.ends_with("\n\n")) continue;
-        auto* list = new std::vector<Choice>;
-        for (size_t at = 0, end; (end = text.find('\n', at)) != string::npos; at = end + 1) {
-          const string entry = text.substr(at, end - at);
-          const size_t space = entry.find(' ');
-          if (space == string::npos) continue;
+        if (buffer[i] != '\n') {
+          if (buffer[i] != '\r') text += buffer[i];
+          continue;
+        }
+        const size_t space = text.find(' ');
+        int controller = 0, control = 0;
+        if (text.empty()) {
+          PostMessageW(g_window, kControllers, 0, LPARAM(list));
+          list = new std::vector<Choice>;
+        } else if (std::sscanf(text.c_str(), "! %d %d", &controller, &control) == 2) {
+          PostMessageW(g_window, kPress, WPARAM(control), LPARAM(controller));
+        } else if (space != string::npos) {
           wchar_t name[128] = L"";
-          MultiByteToWideChar(CP_UTF8, 0, entry.c_str() + space + 1, -1, name, 128);
-          list->push_back({name, std::atoi(entry.c_str())});
+          MultiByteToWideChar(CP_UTF8, 0, text.c_str() + space + 1, -1, name, 128);
+          list->push_back({name, std::atoi(text.c_str())});
         }
         text.clear();
-        PostMessageW(g_window, kControllers, 0, LPARAM(list));
       }
     }
+    delete list;
     CloseHandle(output);
   }).detach();
+}
+void Listen(bool on) {
+  DWORD n = 0;
+  if (g_watch) WriteFile(g_watch_input, on ? "+" : "-", 1, &n, nullptr);
 }
 void StopWatching() {
   if (!g_watch) return;
@@ -429,7 +506,8 @@ void Play() {
 }
 
 void DrawButton(const DRAWITEMSTRUCT& d) {
-  const bool main = d.hwndItem == (g_ready ? g_play : g_import), off = d.itemState & ODS_DISABLED;
+  const bool waiting = g_waiting >= 0 && d.CtlID == UINT(kFirstAction + g_waiting);
+  const bool main = d.hwndItem == (g_ready ? g_play : g_import) || waiting, off = d.itemState & ODS_DISABLED;
   const COLORREF fill = off ? RGB(48, 46, 60) : main ? kAccent : RGB(66, 64, 82);
   FillRect(d.hDC, &d.rcItem, g_back);
   HBRUSH brush = CreateSolidBrush(d.itemState & ODS_SELECTED ? RGB(GetRValue(fill) * 3 / 4, GetGValue(fill) * 3 / 4, GetBValue(fill) * 3 / 4) : fill);
@@ -488,16 +566,116 @@ void About() {
   TaskDialogIndirect(&dialog, nullptr, nullptr, nullptr);
 }
 
+// The Buttons window: what each controller button does. Click an action's button, then press the new one.
+HWND AddTo(HWND parent, const wchar_t* kind, const wchar_t* text, DWORD style, int x, int y, int w, int h, int id, HFONT font) {
+  HWND control = CreateWindowExW(0, kind, text, WS_CHILD | WS_VISIBLE | style, S(x), S(y), S(w), S(h), parent,
+                                 HMENU(INT_PTR(id)), GetModuleHandleW(nullptr), nullptr);
+  SendMessageW(control, WM_SETFONT, WPARAM(font), TRUE);
+  return control;
+}
+void RefreshButtons() {
+  if (!g_buttons) return;
+  const bool usable = Usable(0);
+  if (!usable) g_waiting = -1;
+  bool changed = false;
+  for (int i = 0; i < kActions; ++i) {
+    changed |= g_actions[i].control != g_actions[i].standard;
+    SetWindowTextW(g_action_buttons[i], i == g_waiting ? L"Press a button…" : ControlName(g_actions[i].control));
+    EnableWindow(g_action_buttons[i], usable);
+    InvalidateRect(g_action_buttons[i], nullptr, TRUE);
+  }
+  EnableWindow(g_defaults, changed);
+  SetWindowTextW(g_done, g_waiting < 0 ? L"Done" : L"Cancel");
+  SetWindowTextW(g_buttons_hint, usable ? L"Click a button here, then press the one you want on the controller. Names are as on an Xbox controller. The left stick and the D-pad always move."
+                                        : L"Connect your controller to change its buttons.");
+  InvalidateRect(g_buttons_hint, nullptr, TRUE);
+}
+LRESULT CALLBACK ButtonsProcedure(HWND window, UINT message, WPARAM w, LPARAM l) {
+  switch (message) {
+    case WM_CTLCOLORSTATIC:
+      SetBkMode(HDC(w), TRANSPARENT);
+      SetTextColor(HDC(w), RGB(235, 235, 240));
+      return LRESULT(g_back);
+    case WM_DRAWITEM: DrawButton(*reinterpret_cast<DRAWITEMSTRUCT*>(l)); return TRUE;
+    case WM_COMMAND: {
+      const int id = LOWORD(w);
+      if (id >= kFirstAction && id < kFirstAction + kActions) {
+        g_waiting = g_waiting == id - kFirstAction ? -1 : id - kFirstAction;
+      } else if (id == kDefaults) {
+        g_waiting = -1;
+        for (Action& a : g_actions) a.control = a.standard;
+        Save();
+        SetFocus(g_done);
+      } else if (id == IDOK) {  // the Return key
+        SendMessageW(GetFocus(), BM_CLICK, 0, 0);
+        return 0;
+      } else if (id == IDCANCEL) {  // Done, Cancel or the Escape key
+        if (g_waiting < 0) {
+          SendMessageW(window, WM_CLOSE, 0, 0);
+          return 0;
+        }
+        g_waiting = -1;
+      }
+      RefreshButtons();
+      return 0;
+    }
+    case WM_CLOSE:
+      EnableWindow(g_window, TRUE);  // first, so it becomes the active window
+      DestroyWindow(window);
+      return 0;
+    case WM_DESTROY:
+      g_buttons = nullptr;
+      g_waiting = -1;
+      Listen(false);
+      Refresh();
+      return 0;
+  }
+  return DefWindowProcW(window, message, w, l);
+}
+void ShowButtons() {
+  if (g_buttons) return;
+  WNDCLASSEXW type{sizeof(type)};
+  type.lpfnWndProc = ButtonsProcedure;
+  type.hInstance = GetModuleHandleW(nullptr);
+  type.hIcon = LoadIconW(type.hInstance, MAKEINTRESOURCEW(1));
+  type.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+  type.hbrBackground = g_back;
+  type.lpszClassName = L"Corum3Buttons";
+  RegisterClassExW(&type);  // fails harmlessly the second time
+  const int bottom = 92 + kActions * 34 + 10;
+  const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
+  RECT r{0, 0, S(420), S(bottom + 52)}, owner;
+  AdjustWindowRect(&r, style, FALSE);
+  GetWindowRect(g_window, &owner);
+  const int width = r.right - r.left, height = r.bottom - r.top;
+  g_buttons = CreateWindowExW(0, type.lpszClassName, L"Controller buttons", style, owner.left + (owner.right - owner.left - width) / 2,
+                              std::max(0L, owner.top + (owner.bottom - owner.top - height) / 2), width, height, g_window, nullptr, type.hInstance, nullptr);
+  if (!g_buttons) return;
+  g_buttons_hint = AddTo(g_buttons, L"STATIC", L"", 0, 24, 18, 372, 64, 0, g_font);
+  for (int i = 0; i < kActions; ++i) {
+    AddTo(g_buttons, L"STATIC", g_actions[i].label, SS_CENTERIMAGE, 24, 92 + i * 34, 220, 26, 0, g_font);
+    g_action_buttons[i] = AddTo(g_buttons, L"BUTTON", L"", BS_OWNERDRAW | WS_TABSTOP, 252, 92 + i * 34, 144, 26, kFirstAction + i, g_font);
+  }
+  g_defaults = AddTo(g_buttons, L"BUTTON", L"Restore defaults", BS_OWNERDRAW | WS_TABSTOP, 24, bottom, 140, 32, kDefaults, g_font);
+  g_done = AddTo(g_buttons, L"BUTTON", L"Done", BS_OWNERDRAW | WS_TABSTOP, 296, bottom, 100, 32, IDCANCEL, g_font);
+  RefreshButtons();
+  EnableWindow(g_window, FALSE);
+  ShowWindow(g_buttons, SW_SHOW);
+  SetFocus(Usable(0) ? g_action_buttons[0] : g_done);
+  Listen(true);
+}
+
 void SavePicture() {  // CORUM_LAUNCHER_PICTURE, for tests
   KillTimer(g_window, 1);
+  HWND shown = g_buttons ? g_buttons : g_window;
   RECT r;
-  GetWindowRect(g_window, &r);
+  GetWindowRect(shown, &r);
   HDC screen = GetDC(nullptr), dc = CreateCompatibleDC(screen);
   HBITMAP picture = CreateCompatibleBitmap(screen, r.right - r.left, r.bottom - r.top);
   HGDIOBJ old = SelectObject(dc, picture);
-  HDC window = GetDCEx(g_window, nullptr, DCX_WINDOW | DCX_CACHE);
+  HDC window = GetDCEx(shown, nullptr, DCX_WINDOW | DCX_CACHE);
   BitBlt(dc, 0, 0, r.right - r.left, r.bottom - r.top, window, 0, 0, SRCCOPY);
-  ReleaseDC(g_window, window);
+  ReleaseDC(shown, window);
   SelectObject(dc, old);
   const CLSID png = {0x557cf406, 0x1a04, 0x11d3, {0x9a, 0x73, 0x00, 0x00, 0xf8, 0x1e, 0xf3, 0x2e}};
   Gdiplus::Bitmap(picture, nullptr).Save(_wgetenv(L"CORUM_LAUNCHER_PICTURE"), &png, nullptr);
@@ -514,7 +692,15 @@ LRESULT CALLBACK Procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
       EndPaint(window, &ps);
       return 0;
     }
-    case WM_TIMER: SavePicture(); return 0;
+    case WM_TIMER:
+      if (w == 1) {
+        SavePicture();
+      } else {
+        KillTimer(window, 2);
+        ShowButtons();
+        SendMessageW(g_buttons, WM_COMMAND, kFirstAction, 0);
+      }
+      return 0;
     case WM_CTLCOLORSTATIC:
       SetBkMode(HDC(w), TRANSPARENT);
       SetTextColor(HDC(w), HWND(l) == g_status && !g_message.empty() ? RGB(255, 140, 115) : RGB(235, 235, 240));
@@ -534,6 +720,8 @@ LRESULT CALLBACK Procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
         StartImport(Choose());
       } else if (LOWORD(w) == kAbout) {
         About();
+      } else if (LOWORD(w) == kButtons) {
+        ShowButtons();
       }
       return 0;
     case WM_DROPFILES: {
@@ -570,8 +758,15 @@ LRESULT CALLBACK Procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
       delete list;
       ListControllers(g_controllers, Value("controller"));
       ShowChoices();
+      RefreshButtons();
       return 0;
     }
+    case kPress:
+      if (g_waiting < 0 || !Usable(int(l))) return 0;
+      Assign(int(w), std::exchange(g_waiting, -1));
+      Save();
+      RefreshButtons();
+      return 0;
     case WM_CLOSE:
       if (!g_busy) DestroyWindow(window);
       return 0;
@@ -584,10 +779,7 @@ LRESULT CALLBACK Procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
 }
 
 HWND Add(const wchar_t* kind, const wchar_t* text, DWORD style, int x, int y, int w, int h, int id, HFONT font) {
-  HWND control = CreateWindowExW(0, kind, text, WS_CHILD | WS_VISIBLE | style, S(x), S(y), S(w), S(h), g_window,
-                                 HMENU(INT_PTR(id)), GetModuleHandleW(nullptr), nullptr);
-  SendMessageW(control, WM_SETFONT, WPARAM(font), TRUE);
-  return control;
+  return AddTo(g_window, kind, text, style, x, y, w, h, id, font);
 }
 
 // --play [--game=folder]: starts the game at once, without the window. Exit codes 20 and 21 are explained in recomplauncher.json.
@@ -654,10 +846,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   for (size_t i = 0; i < g_options.size(); ++i) {
     Option& o = g_options[i];
     const int x = 24 + o.column * 364;
-    Add(L"STATIC", o.label.c_str(), SS_CENTERIMAGE, x, y[o.column], 150, 26, 0, g_font);
+    const bool controller = !std::strcmp(o.key, "controller");
+    Add(L"STATIC", o.label.c_str(), SS_CENTERIMAGE, x, y[o.column], controller ? 70 : 150, 26, 0, g_font);
+    if (controller) g_open_buttons = Add(L"BUTTON", L"Buttons…", BS_OWNERDRAW | WS_TABSTOP, x + 72, y[o.column], 74, 26, kButtons, g_font);
     o.combo = Add(L"COMBOBOX", o.label.c_str(), CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, x + 152, y[o.column], 176, 260,
                   kFirstOption + int(i), g_font);
-    if (!std::strcmp(o.key, "controller")) SendMessageW(o.combo, CB_SETDROPPEDWIDTH, WPARAM(S(300)), 0);
+    if (controller) SendMessageW(o.combo, CB_SETDROPPEDWIDTH, WPARAM(S(300)), 0);
     SetWindowTheme(o.combo, L"DarkMode_CFD", nullptr);
     y[o.column] += 34;
   }
@@ -674,10 +868,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   WatchControllers();
   SetFocus(g_ready ? g_play : g_import);
   if (const wchar_t* test_import = _wgetenv(L"CORUM_LAUNCHER_IMPORT")) StartImport(test_import);
-  if (_wgetenv(L"CORUM_LAUNCHER_PICTURE")) SetTimer(g_window, 1, 1500, nullptr);
+  if (_wgetenv(L"CORUM_LAUNCHER_PICTURE")) SetTimer(g_window, 1, _wgetenv(L"CORUM_LAUNCHER_BUTTONS") ? 6000 : 1500, nullptr);
+  if (_wgetenv(L"CORUM_LAUNCHER_BUTTONS")) SetTimer(g_window, 2, 3000, nullptr);  // opens the Buttons window, waiting for the first action's button
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-    if (!IsDialogMessageW(g_window, &message)) {
+    if (!(g_buttons && IsDialogMessageW(g_buttons, &message)) && !IsDialogMessageW(g_window, &message)) {
       TranslateMessage(&message);
       DispatchMessageW(&message);
     }

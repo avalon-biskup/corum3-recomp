@@ -14,6 +14,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -90,8 +91,69 @@ void ListControllers(const std::vector<Choice>& connected, int chosen) {
   }
 }
 std::vector<Choice> g_controllers;
+// What a controller button can do in the game: SDL2's button numbers, or 30 and 31 for the triggers. The left stick and the D-pad always move (runtime/pad.c).
+struct Action {
+  const char* key;
+  const char* label;
+  int standard, control;
+};
+Action g_actions[] = {
+    {"pad_act", "Attack, talk, confirm", 0, 0},
+    {"pad_back", "Go back", 1, 1},
+    {"pad_c", "C key", 2, 2},
+    {"pad_s", "S key", 3, 3},
+    {"pad_menu", "Menu", 6, 6},
+    {"pad_status", "Show or hide the status display", 4, 4},
+    {"pad_item1", "Quick item 1", 9, 9},
+    {"pad_item2", "Quick item 2", 10, 10},
+    {"pad_item3", "Quick item 3", 30, 30},
+    {"pad_item4", "Quick item 4", 31, 31},
+    {"pad_item5", "Quick item 5", 8, 8},
+};
+constexpr int kActions = int(std::size(g_actions));
+int g_waiting = -1;  // the action that takes the next button pressed
+const char* ControlName(int control) {  // as on an Xbox controller
+  switch (control) {
+    case 0: return "A";
+    case 1: return "B";
+    case 2: return "X";
+    case 3: return "Y";
+    case 4: return "Back";
+    case 6: return "Start";
+    case 7: return "Left stick click";
+    case 8: return "Right stick click";
+    case 9: return "LB";
+    case 10: return "RB";
+    case 15: return "Extra button";
+    case 16: return "Paddle 1";
+    case 17: return "Paddle 2";
+    case 18: return "Paddle 3";
+    case 19: return "Paddle 4";
+    case 20: return "Touchpad";
+    case 30: return "LT";
+    case 31: return "RT";
+  }
+  return "None";
+}
+// If another action has this button, the two trade places, so every action keeps one.
+void Assign(int control, int action) {
+  for (Action& a : g_actions) {
+    if (a.control != control) continue;
+    a.control = g_actions[action].control;
+    break;
+  }
+  g_actions[action].control = control;
+}
+// The controllers the game would use now.
+bool Usable(int controller) {
+  const int chosen = Value("controller");
+  return std::any_of(g_controllers.begin(), g_controllers.end(), [&](const Choice& c) { return (!controller || c.value == controller) && (!chosen || c.value == chosen); });
+}
 void Select(const string& key, int value) {
   if (key == "controller") return ListControllers(g_controllers, value);
+  for (Action& a : g_actions) {
+    if (key == a.key) a.control = value;
+  }
   for (Option& o : g_options) {
     for (int i = 0; key == o.key && i < int(o.choices.size()); ++i) {
       if (o.choices[size_t(i)].value == value) o.selected = i;
@@ -119,6 +181,7 @@ bool SaveSettings() {
   {
     std::ofstream file(temporary, std::ios::trunc);
     for (const Option& o : g_options) file << o.key << "=" << o.choices[size_t(o.selected)].value << "\n";
+    for (const Action& a : g_actions) file << a.key << "=" << a.control << "\n";
     if (!file.flush()) return false;
   }
   fs::rename(temporary, g_saves / "settings.txt", ec);
@@ -328,8 +391,59 @@ void FindControllers() {
     const char* name = SDL_GetGamepadNameForID(ids[i]);
     if (model != 0 && model != -1) g_controllers.push_back({name ? name : "Controller", model});
   }
+  // Kept open, so the Buttons window hears them all; opening one again only counts.
+  for (int i = 0; ids && i < count; ++i) {
+    if (!SDL_GetGamepadFromID(ids[i])) SDL_OpenGamepad(ids[i]);
+  }
   SDL_free(ids);
   ListControllers(g_controllers, Value("controller"));
+}
+
+// The Buttons window: SDL3 numbers buttons by place, the settings by their Xbox name, as SDL2 does in the game.
+int ControlOf(SDL_JoystickID id, int button) {
+  switch (SDL_GetGamepadButtonLabel(SDL_GetGamepadFromID(id), SDL_GamepadButton(button))) {
+    case SDL_GAMEPAD_BUTTON_LABEL_A: return 0;
+    case SDL_GAMEPAD_BUTTON_LABEL_B: return 1;
+    case SDL_GAMEPAD_BUTTON_LABEL_X: return 2;
+    case SDL_GAMEPAD_BUTTON_LABEL_Y: return 3;
+    default: return button;
+  }
+}
+void Pressed(SDL_JoystickID id, int control) {
+  const int model = int(uint32_t(SDL_GetGamepadVendorForID(id)) << 16 | SDL_GetGamepadProductForID(id));
+  if (g_waiting < 0 || !Usable(model) || control == SDL_GAMEPAD_BUTTON_GUIDE || (control >= SDL_GAMEPAD_BUTTON_DPAD_UP && control <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT) ||
+      control > 31 || (control > 20 && control < 30)) return;
+  Assign(control, std::exchange(g_waiting, -1));
+  if (!SaveSettings()) g_message = "Couldn’t save the settings in " + g_data.string() + ".";
+}
+void ButtonEvent(const SDL_Event& event) {
+  static std::vector<std::pair<SDL_JoystickID, int>> pulled;  // triggers held down
+  if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) Pressed(event.gbutton.which, ControlOf(event.gbutton.which, event.gbutton.button));
+  if (event.type != SDL_EVENT_GAMEPAD_AXIS_MOTION || event.gaxis.axis < SDL_GAMEPAD_AXIS_LEFT_TRIGGER) return;
+  const std::pair<SDL_JoystickID, int> trigger{event.gaxis.which, event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? 30 : 31};
+  const auto held = std::find(pulled.begin(), pulled.end(), trigger);
+  if (event.gaxis.value > 10000 && held == pulled.end()) {
+    pulled.push_back(trigger);
+    Pressed(trigger.first, trigger.second);
+  } else if (event.gaxis.value < 8000 && held != pulled.end()) {
+    pulled.erase(held);
+  }
+}
+// The controller also moves through this window; not while a button is awaited, nor until that button is let go.
+void SetNavigation() {
+  bool off = g_waiting >= 0;
+  ImGuiIO& io = ImGui::GetIO();
+  if (!off && !(io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad)) {
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    for (int i = 0; ids && i < count; ++i) {
+      SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[i]);
+      for (int b = 0; pad && b < SDL_GAMEPAD_BUTTON_COUNT; ++b) off |= SDL_GetGamepadButton(pad, SDL_GamepadButton(b));
+    }
+    SDL_free(ids);
+  }
+  if (off) io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+  else io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 }
 
 void CheckFiles() {
@@ -374,6 +488,7 @@ int Rows() {
 }
 float Bottom() { return kPicture + 20 + 34 + float(Rows()) * 34 + 14; }
 
+bool g_open_buttons = false;
 void About(float s, ImFont* font) {
   const ImGuiViewport* view = ImGui::GetMainViewport();
   ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, {0.5f, 0.5f});
@@ -389,6 +504,54 @@ void About(float s, ImFont* font) {
     ImGui::TextUnformatted("A fan project. Corum III is © 1999 Hicom Entertainment.");
     ImGui::Spacing();
     if (ImGui::Button("Close", {90 * s, 30 * s}) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+  }
+  ImGui::PopStyleVar();
+}
+
+void Buttons(float s, ImFont* font) {
+  const ImGuiViewport* view = ImGui::GetMainViewport();
+  ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, {0.5f, 0.5f});
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {24 * s, 20 * s});
+  if (ImGui::BeginPopupModal("buttons", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize)) {
+    const bool usable = Usable(0), escape = ImGui::IsKeyPressed(ImGuiKey_Escape);
+    if (!usable) g_waiting = -1;
+    ImGui::PushFont(font, 18 * s);
+    ImGui::TextUnformatted("Controller buttons");
+    ImGui::PopFont();
+    ImGui::PushTextWrapPos(396 * s);
+    ImGui::TextUnformatted(usable ? "Click a button here, then press the one you want on the controller. Names are as on an Xbox controller. The left stick and the D-pad always move."
+                                  : "Connect your controller to change its buttons.");
+    ImGui::PopTextWrapPos();
+    ImGui::Spacing();
+    bool changed = false;
+    for (int i = 0; i < kActions; ++i) {
+      changed |= g_actions[i].control != g_actions[i].standard;
+      const bool waiting = i == g_waiting;
+      ImGui::AlignTextToFramePadding();
+      ImGui::TextUnformatted(g_actions[i].label);
+      ImGui::SameLine(252 * s);
+      ImGui::BeginDisabled(!usable);
+      if (waiting) ImGui::PushStyleColor(ImGuiCol_Button, Accent());
+      ImGui::PushID(i);
+      if (ImGui::Button(waiting ? "Press a button…" : ControlName(g_actions[i].control), {144 * s, 0})) g_waiting = waiting ? -1 : i;
+      ImGui::PopID();
+      if (waiting) ImGui::PopStyleColor();
+      ImGui::EndDisabled();
+    }
+    ImGui::Spacing();
+    ImGui::BeginDisabled(!changed);
+    if (ImGui::Button("Restore defaults", {140 * s, 30 * s})) {
+      g_waiting = -1;
+      for (Action& a : g_actions) a.control = a.standard;
+      if (!SaveSettings()) g_message = "Couldn’t save the settings in " + g_data.string() + ".";
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(296 * s);
+    if (ImGui::Button(g_waiting < 0 ? "Done###done" : "Cancel###done", {100 * s, 30 * s}) || escape) {
+      if (g_waiting < 0) ImGui::CloseCurrentPopup();
+      g_waiting = -1;
+    }
     ImGui::EndPopup();
   }
   ImGui::PopStyleVar();
@@ -424,6 +587,9 @@ void Draw(float s, SDL_Texture* picture, float picture_w, float picture_h, ImFon
     y[o.column] += 34;
     ImGui::SetCursorPos({x * s, (line + 5) * s});
     ImGui::TextUnformatted(o.label.c_str());
+    if (!std::strcmp(o.key, "controller") && Button("Buttons…", {(x + 72) * s, line * s}, {74 * s, 26 * s}, !g_busy && Value("controller") != -1, false)) {
+      g_open_buttons = true;
+    }
     ImGui::SetCursorPos({(x + 152) * s, line * s});
     ImGui::SetNextItemWidth(176 * s);
     ImGui::BeginDisabled(g_busy || (!std::strcmp(o.key, "window") && Value("fullscreen")) || (!std::strcmp(o.key, "whole") && Value("stretch")));
@@ -444,6 +610,9 @@ void Draw(float s, SDL_Texture* picture, float picture_w, float picture_h, ImFon
   const float bottom = Bottom();
   if (Button("About", {632 * s, (kPicture + 16) * s}, {84 * s, 26 * s}, !g_busy, false)) ImGui::OpenPopup("about");
   About(s, font);
+  if (g_open_buttons) ImGui::OpenPopup("buttons");
+  g_open_buttons = false;
+  Buttons(s, font);
   const string status = g_busy              ? "Importing game files…"
                         : !g_message.empty() ? g_message
                         : !g_ready           ? "Import your Corum III game folder to play (English full-rip version)."
@@ -584,6 +753,7 @@ int main(int argc, char** argv) {
   float styled = 0;
   SDL_ShowWindow(g_window);
 
+  SDL_Joystick* test_joystick = nullptr;
   if (const char* test_pad = std::getenv("CORUM_LAUNCHER_PAD")) {  // a made-up controller of this name
     SDL_VirtualJoystickDesc pad;
     SDL_INIT_INTERFACE(&pad);
@@ -593,8 +763,11 @@ int main(int argc, char** argv) {
     pad.vendor_id = 0x8bad;
     pad.product_id = 1;
     pad.name = test_pad;
-    if (!SDL_AttachVirtualJoystick(&pad)) std::fprintf(stderr, "%s\n", SDL_GetError());
+    test_joystick = SDL_OpenJoystick(SDL_AttachVirtualJoystick(&pad));
+    if (!test_joystick) std::fprintf(stderr, "%s\n", SDL_GetError());
   }
+  // For tests: opens the Buttons window, waits for the first action's button, and presses this one (SDL3's number).
+  const char* test_button = std::getenv("CORUM_LAUNCHER_BUTTONS");
   const char* test_picture = std::getenv("CORUM_LAUNCHER_PICTURE");
   if (const char* test_import = std::getenv("CORUM_LAUNCHER_IMPORT")) StartImport(test_import);
   for (int frames = 0, active = 0; ;) {
@@ -606,6 +779,7 @@ int main(int argc, char** argv) {
       if (g_playing) continue;
       ImGui_ImplSDL3_ProcessEvent(&event);
       if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) FindControllers();
+      ButtonEvent(event);
       if (event.type == SDL_EVENT_DROP_FILE && event.drop.data) StartImport(event.drop.data);
       if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) quit = true;
     }
@@ -633,6 +807,7 @@ int main(int argc, char** argv) {
     SDL_GetWindowSize(g_window, &window_w, &window_h);
     const float s = float(window_w) / kWidth;
     if (s != styled) Style(styled = s);
+    SetNavigation();
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
@@ -644,6 +819,14 @@ int main(int argc, char** argv) {
     SDL_RenderClear(g_renderer);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), g_renderer);
     if (test_picture && ++frames % 10 == 0) SavePicture(test_picture);
+    if (test_button && test_joystick) {
+      static int step = 0;
+      ++step;
+      if (step == 10) g_open_buttons = true;
+      if (step == 14) g_waiting = 0;
+      if (step == 20 || step == 26) SDL_SetJoystickVirtualButton(test_joystick, std::atoi(test_button), step == 20);
+      active = 10;
+    }
     SDL_RenderPresent(g_renderer);
   }
   SDL_Quit();

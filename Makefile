@@ -55,7 +55,7 @@ test:
 launcher-test: build/corum3 | build
 	rm -rf build/ltest; mkdir -p build/ltest/work build/ltest/src; cp tests/launcher_test.swift build/ltest/src/main.swift; cp assets/header.jpg build/ltest/; ln -s ../corum3 build/ltest/corum3
 	swiftc -swift-version 5 -target arm64-apple-macos11.0 -o build/ltest/test build/ltest/src/main.swift $(filter-out launcher/mac/main.swift,$(wildcard launcher/mac/*.swift))
-	RC_PAD="Test Pad,8bad,1" CORUM_DATA="$(CURDIR)/build/ltest/work/data" build/ltest/test "$(abspath $(dir $(EXE)))" "$(CURDIR)/build/ltest/work"
+	RC_PAD="Test Pad,8bad,1" RC_PAD_PRESS=rightshoulder CORUM_DATA="$(CURDIR)/build/ltest/work/data" build/ltest/test "$(abspath $(dir $(EXE)))" "$(CURDIR)/build/ltest/work"
 clean:
 	rm -rf build
 .PHONY: all windows translate run app test launcher-test clean

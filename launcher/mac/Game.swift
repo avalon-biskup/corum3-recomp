@@ -9,6 +9,10 @@ final class Game: ObservableObject {
     @Published var error: String?
     @Published private(set) var controllers: [Controller] = []
     private var watch: ControllerWatch?
+    /// The action that takes the next button pressed, in the Buttons window.
+    @Published var waiting: Int?
+    /// The controllers the game would use now.
+    var usable: [Controller] { controllers.filter { settings.controller == Controller.any || settings.controller == $0.id } }
     @Published var settings: Settings { didSet { if settings != oldValue { saveSettings() } } }
 
     // CORUM_DATA is for tests; RecompLauncher keeps everything the game writes in RECOMPLAUNCHER_DATA.
@@ -25,7 +29,21 @@ final class Game: ObservableObject {
         refresh()
         watchControllers()
     }
-    private func watchControllers() { watch = ControllerWatch(program: Self.program) { [weak self] in self?.controllers = $0 } }
+    private func watchControllers() {
+        watch = ControllerWatch(program: Self.program, changed: { [weak self] in
+            self?.controllers = $0
+            if self?.usable.isEmpty == true { self?.waiting = nil }
+        }, pressed: { [weak self] in self?.pressed($1, on: $0) })
+    }
+    func listen(_ on: Bool) {
+        waiting = nil
+        watch?.listen(on)
+    }
+    private func pressed(_ control: Int, on controller: Int) {
+        guard let action = waiting, usable.contains(where: { $0.id == controller }) else { return }
+        waiting = nil
+        settings.assign(control, to: action)
+    }
     private func refresh() {
         files = Importer.check(Self.imported)
         music = Importer.hasMusic(Self.imported)

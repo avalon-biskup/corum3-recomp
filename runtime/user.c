@@ -14,15 +14,15 @@ u64 now_us(void) { u64 r = real_us(); if (!base_real) base_real = base_game = r;
 u64 now_ms(void) { return now_us()/1000; }
 static void set_speed(double v) { u64 g = now_us(); base_real = real_us(); base_game = g; speed = v; }
 void sleep_ms(u32 ms) { if (ms > 100) ms = 100; if (ms) SDL_Delay((u32)(ms/speed)); }
-void pad_init(int chosen); void pad_event(const SDL_Event *e); void pad_keys(u8 *keys); void pad_press(const char *what, int ms);    /* pad.c */
+void pad_init(int chosen); void pad_setting(const char *key, int control); void pad_event(const SDL_Event *e); void pad_keys(u8 *keys); void pad_press(const char *what, int ms);    /* pad.c */
 /* What the launcher chose: "key=number" lines in userdata/settings.txt.  width: the picture (640 = 4:3, 768 = 16:10, 848 = 16:9);
-   window: window height, 0 = fit the screen; controller: see pad.c.  RC_WIDE overrides the width. */
+   window: window height, 0 = fit the screen; controller: see pad.c, like the pad_ lines.  RC_WIDE overrides the width. */
 static struct { int width, window, fullscreen, stretch, smooth, whole, vsync, controller; } set = {640, 0, 0, 0, 0, 0, 0, 0};
 static void read_settings(void) {
     static const struct { const char *key; int *v; } keys[] = {{"width", &set.width}, {"window", &set.window}, {"fullscreen", &set.fullscreen},
         {"stretch", &set.stretch}, {"smooth", &set.smooth}, {"whole", &set.whole}, {"vsync", &set.vsync}, {"controller", &set.controller}};
     char p[1100], l[100], k[32]; int v; snprintf(p, sizeof p, "%s/settings.txt", g_user); FILE *f = fopen(p, "r");
-    if (f) { while (fgets(l, sizeof l, f)) if (sscanf(l, "%31[a-z]=%d", k, &v) == 2) for (unsigned j = 0; j < sizeof keys/sizeof *keys; j++) if (!strcmp(k, keys[j].key)) *keys[j].v = v;
+    if (f) { while (fgets(l, sizeof l, f)) if (sscanf(l, "%31[a-z0-9_]=%d", k, &v) == 2) { pad_setting(k, v); for (unsigned j = 0; j < sizeof keys/sizeof *keys; j++) if (!strcmp(k, keys[j].key)) *keys[j].v = v; }
         fclose(f); }
     else { snprintf(p, sizeof p, "%s/display.txt", g_user); if ((f = fopen(p, "r"))) { if (fscanf(f, "%d", &v) == 1) set.width = v; fclose(f); } }   /* older versions */
     const char *e = getenv("RC_WIDE"); if (e) set.width = atoi(e);

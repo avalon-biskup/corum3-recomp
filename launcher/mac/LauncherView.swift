@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct LauncherView: View {
     @ObservedObject var game: Game
     @State private var dropTargeted = false
+    @State private var showButtons = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,6 +31,7 @@ struct LauncherView: View {
             }
             return true
         }
+        .sheet(isPresented: $showButtons) { ButtonsView(game: game) { showButtons = false } }
         .overlay(Group { if dropTargeted { Rectangle().strokeBorder(GameInfo.accent, lineWidth: 4) } })
         .edgesIgnoringSafeArea(.all)
     }
@@ -87,7 +89,8 @@ struct LauncherView: View {
                     .help("Every pixel the same size, with black bars around the picture.")
             }
             Row("VSync") { Toggle("VSync", isOn: $game.settings.vsync).toggleStyle(SwitchToggleStyle(tint: GameInfo.accent)) }
-            Row("Controller") {
+            Row("Controller", extra: Button("Buttons…") { showButtons = true }.controlSize(.small)
+                    .disabled(game.settings.controller == Controller.none).help("Choose what each controller button does.")) {
                 Picker("Controller", selection: $game.settings.controller) {
                     Text("Automatic").tag(Controller.any)
                     Text("Off").tag(Controller.none)
@@ -156,15 +159,64 @@ private struct Column<Content: View>: View {
     }
 }
 
-private struct Row<Content: View>: View {
+private struct Row<Extra: View, Content: View>: View {
     let label: String
+    let extra: Extra
     let content: Content
-    init(_ label: String, @ViewBuilder content: () -> Content) { self.label = label; self.content = content() }
+    init(_ label: String, extra: Extra, @ViewBuilder content: () -> Content) { self.label = label; self.extra = extra; self.content = content() }
     var body: some View {
         HStack {
             Text(label).accessibilityHidden(true)
-            Spacer()
+            Spacer(minLength: 0)
+            extra
             content.labelsHidden().frame(width: 160, alignment: .trailing)
         }.frame(height: 24)
+    }
+}
+private extension Row where Extra == EmptyView {
+    init(_ label: String, @ViewBuilder content: () -> Content) { self.init(label, extra: EmptyView(), content: content) }
+}
+
+/// What each controller button does: click an action, then press its new button.
+struct ButtonsView: View {
+    @ObservedObject var game: Game
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Controller buttons").font(Font.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(hint).font(.callout).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true).padding(.bottom, 4)
+            ForEach(Action.all.indices, id: \.self) { i in
+                HStack {
+                    Text(Action.all[i].label).accessibilityHidden(true)
+                    Spacer()
+                    Button { game.waiting = game.waiting == i ? nil : i } label: {
+                        Text(game.waiting == i ? "Press a button…" : Action.name(game.settings.buttons[i])).frame(width: 130)
+                            .foregroundColor(game.waiting == i ? GameInfo.accent : nil)
+                    }
+                    .disabled(game.usable.isEmpty)
+                    .accessibilityLabel(Text("\(Action.all[i].label): \(Action.name(game.settings.buttons[i]))"))
+                }.frame(height: 24)
+            }
+            HStack {
+                Button("Restore Defaults") {
+                    game.waiting = nil
+                    game.settings.buttons = Settings().buttons
+                }.disabled(game.settings.buttons == Settings().buttons)
+                Spacer()
+                Button(game.waiting == nil ? "Done" : "Cancel") { if game.waiting == nil { close() } else { game.waiting = nil } }
+                    .keyboardShortcut(.cancelAction)
+            }.padding(.top, 8)
+        }
+        .padding(20)
+        .frame(width: 400)
+        .accentColor(GameInfo.accent)
+        .onAppear { game.listen(true) }
+        .onDisappear { game.listen(false) }
+    }
+
+    private var hint: String {
+        game.usable.isEmpty ? "Connect your controller to change its buttons."
+            : "Click a button here, then press the one you want on the controller. Names are as on an Xbox controller. The left stick and the D-pad always move."
     }
 }

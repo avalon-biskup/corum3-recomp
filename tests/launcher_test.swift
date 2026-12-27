@@ -18,8 +18,9 @@ func folder(_ name: String, _ files: [String: Data]) throws -> URL {
     }
     return at
 }
-func picture(_ name: String) {
-    let view = NSHostingView(rootView: LauncherView(game: Game()).colorScheme(.dark))
+func picture(_ name: String) { picture(name, LauncherView(game: Game())) }
+func picture<V: View>(_ name: String, _ content: V) {
+    let view = NSHostingView(rootView: content.colorScheme(.dark))
     let window = NSWindow(contentRect: .zero, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
     window.titleVisibility = .hidden; window.titlebarAppearsTransparent = true; window.appearance = NSAppearance(named: .darkAqua)
     window.contentView = view; window.setContentSize(view.fittingSize); view.layoutSubtreeIfNeeded()
@@ -62,5 +63,15 @@ while !watcher.controllers.contains(where: { $0.id == pad }), Date() < end { Run
 expect(watcher.controllers.contains(Controller(id: pad, name: "Test Pad")), "a connected controller is listed")
 watcher.settings.controller = pad
 expect(Settings(folder: saves).controller == pad, "the chosen controller is saved")
+// The made-up controller presses RB (RC_PAD_PRESS) soon after the Buttons window opens; RB was quick item 2.
+picture("buttons.png", ButtonsView(game: watcher) {})
+watcher.listen(false); RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+watcher.listen(true); watcher.waiting = 0
+let press = Date().addingTimeInterval(4)
+while watcher.waiting != nil, Date() < press { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+expect(watcher.settings.buttons == [10, 1, 2, 3, 6, 4, 9, 0, 30, 31, 8], "a pressed button is assigned, and trades places")
+DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { watcher.waiting = 3 }
+picture("waiting.png", ButtonsView(game: watcher) {})
+expect(Settings(folder: saves).buttons == watcher.settings.buttons, "the buttons are saved")
 picture("ready.png")
 print(failures == 0 ? "all passed" : "\(failures) FAILED"); exit(failures == 0 ? 0 : 1)

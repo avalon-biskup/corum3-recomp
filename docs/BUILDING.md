@@ -28,9 +28,11 @@ and the CD music (read from `CORUM3/Music/trackNN.ogg` through an emulated CD dr
 Default keys (the game's own): arrows move, X attacks, Escape opens the menu, Return confirms; Z, C, S, V are other actions.
 
 Controllers press the game's keys (the table is in `runtime/pad.c`). The `controller` setting is 0 for any, -1 for none, or the maker and model as one
-number. `corum3 --controllers` prints the connected ones, now and after each change, for the Mac and Windows launchers; the Linux launcher asks SDL itself.
+number. The `pad_` settings give each action its button: SDL's button number, or 30 and 31 for the triggers. `corum3 --controllers` prints the connected ones, now and after each change, for the Mac and Windows launchers; the Linux launcher asks SDL itself.
+After a `+` on its input it also prints the buttons pressed, for the Buttons window (`RC_PAD_PRESS=a` presses one of the made-up controller's).
 `RC_PAD=NAME,VENDOR,PRODUCT` (hex) plugs in a made-up controller, pressed with `pad a 200` or `pad leftx+ 500` lines in the `RC_CTL` file.
-`CORUM_LAUNCHER_PAD=NAME` does the same for the Linux launcher's list.
+`CORUM_LAUNCHER_PAD=NAME` does the same for the Linux launcher's list. `CORUM_LAUNCHER_BUTTONS` opens the Buttons window by itself on Windows and Linux; on Linux its value
+is the button to press (SDL3's number).
 
 Test aids (environment): `RC_SHOTS=dir` with `RC_SHOT_MS=n` saves frames, `RC_KEYS="3000:Escape,6000:Return"` presses keys,
 `RC_QUIT_MS` / `RC_CLOSE_MS` end the run, `SDL_VIDEODRIVER=dummy` hides the window, `SDL_AUDIODRIVER=dummy` mutes it,
