@@ -38,6 +38,7 @@ build/icon.icns: assets/icon.png tools/icon.swift | build
 app: build/corum3 build/Launcher build/icon.icns
 	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources"
 	cp build/corum3 build/Launcher "$(APP)/Contents/MacOS/"
+	strip -S "$(APP)/Contents/MacOS/corum3"   # the debug notes name this computer's folders
 	cp assets/header.jpg "$(APP)/Contents/Resources/"
 	cp build/icon.icns "$(APP)/Contents/Resources/icon.icns"
 	cp assets/Info.plist "$(APP)/Contents/Info.plist"

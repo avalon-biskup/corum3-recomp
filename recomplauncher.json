@@ -13,7 +13,7 @@
     }
   ],
   "start": {
-    "program": ["Corum III.exe", "Corum III.app", "Corum-III-Linux-x86_64.AppImage"],
+    "program": ["Corum III.exe", "Corum III.app", "Corum-III-Linux-x86_64.AppImage", "AppRun"],
     "args": ["--play", "--game={input:game}"],
     "opens": "game"
   },
