@@ -1,0 +1,38 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Corum III: Chaotic Magic",
+  "system": "PC (Windows)",
+  "type": "recomp",
+  "original": {
+    "revision": "English version (\"Full-rip With an English Translation\")",
+    "files": [
+      {
+        "name": "Corum3.exe",
+        "sha1": "36bdaf2d8487d2978ae034d46fc80038bdd57da1",
+        "crc32": "26e04cbd",
+        "size": 704512
+      }
+    ]
+  },
+  "project": "Corum III Recomp",
+  "status": "released",
+  "targets": [
+    "Windows",
+    "Linux",
+    "macOS"
+  ],
+  "approach": "Static recompilation of the x86 program to C, with a native runtime built on SDL and FFmpeg",
+  "maintainers": [
+    {
+      "name": "avalon-biskup",
+      "link": "https://github.com/avalon-biskup"
+    }
+  ],
+  "launchers": [
+    {
+      "path": "recomplauncher.json",
+      "format": "RecompLauncher"
+    }
+  ],
+  "notes": "Needs the extracted game folder, the one with Corum3.exe, Data and Music. Plays in 4:3, 16:10 or 16:9, with controller support."
+}
